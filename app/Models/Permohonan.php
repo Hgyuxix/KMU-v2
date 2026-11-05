@@ -88,4 +88,8 @@ class Permohonan extends Model
         return $this->hasMany(AuditLog::class)->latest();
     }
 
+    public function penerbitanSurats(): HasMany
+    {
+        return $this->hasMany(PenerbitanSurat::class);
+    }
 }
