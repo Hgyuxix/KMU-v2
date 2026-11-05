@@ -27,8 +27,10 @@ class PermohonanObserver
             return;
         }
 
+        // Penerbitan hanya dibuat otomatis jika permohonan BELUM punya
+        // penerbitan sama sekali (status apa pun). Jika sudah punya, jangan
+        // buat baru dan jangan ubah token.
         $penerbitan = $permohonan->penerbitanSurats()
-            ->where('status', 'aktif')
             ->latest('id')
             ->first();
 
@@ -48,9 +50,9 @@ class PermohonanObserver
                 'diterbitkan_oleh' => Auth::id() ?? $permohonan->dibuat_oleh,
             ]);
         } else {
-            // Penerbitan aktif terbaru sudah ada: gunakan kembali, perbarui
-            // nomor surat jika berubah. Jangan buat penerbitan baru dan
-            // jangan regenerasi token.
+            // Penerbitan sudah ada (status apa pun): gunakan penerbitan
+            // terbaru, perbarui nomor_surat. Jangan buat penerbitan baru
+            // dan jangan regenerasi token.
             $penerbitan->update([
                 'nomor_surat' => $permohonan->nomor_surat,
             ]);

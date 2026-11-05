@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Kelurahan;
 use App\Models\Layanan;
 use App\Models\Permohonan;
+use App\Models\PenerbitanSurat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,20 +34,189 @@ class VerifikasiTokenTest extends TestCase
         $this->assertNotSame($number, $token);
     }
 
-    public function test_revision_revokes_old_token_and_reissuance_creates_a_different_token(): void
+    public function test_token_tidak_berubah_saat_nomor_surat_dikosongkan_dan_diisi_lagi(): void
     {
         $permohonan = $this->permohonan();
         $permohonan->update(['nomor_surat' => '470/0011/KMU/2026']);
         $oldToken = $permohonan->fresh()->verifikasi_token;
 
+        // Mengosongkan nomor_surat tidak boleh menghapus atau mengubah token.
         $permohonan->update(['nomor_surat' => null]);
-        $this->assertNull($permohonan->fresh()->verifikasi_token);
+        $this->assertNotNull($permohonan->fresh()->verifikasi_token
+            ?? $permohonan->fresh()->penerbitanSurats()->first()?->verification_token);
+        $this->assertSame($oldToken, $permohonan->fresh()->verifikasi_token, 'Token tidak boleh berubah saat nomor_surat dikosongkan');
 
+        // Mengisi kembali nomor_surat tidak boleh mengganti token.
         $permohonan->update(['nomor_surat' => '470/0011/KMU/2027']);
         $newToken = $permohonan->fresh()->verifikasi_token;
-
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{24}$/', $newToken);
-        $this->assertNotSame($oldToken, $newToken);
+        $this->assertSame($oldToken, $newToken, 'Token tidak boleh diregenerasi saat nomor_surat diisi kembali');
+    }
+
+    public function test_penerbitan_suspend_atau_dicabut_tidak_digantikan_saat_nomor_surat_diisi(): void
+    {
+        foreach (['suspend', 'dicabut'] as $status) {
+            $permohonan = $this->permohonan();
+            // Belum ada penerbitan sama sekali.
+
+            $penerbitan = PenerbitanSurat::create([
+                'permohonan_id' => $permohonan->id,
+                'nomor_surat' => null,
+                'verification_token' => 'tok-' . $status . '-1234567890123456',
+                'status' => $status,
+                'is_tte' => false,
+            ]);
+            $tokenSebelum = $penerbitan->verification_token;
+
+            // Isi nomor_surat: observer harus menemukan penerbitan yang sudah
+            // ada (status apa pun), memperbarui nomor_surat, dan TIDAK membuat
+            // penerbitan baru atau mengubah token.
+            $nomorSurat = '470/0011/KMU/2028-' . $status;
+            $permohonan->update(['nomor_surat' => $nomorSurat]);
+
+            $this->assertCount(1, $permohonan->fresh()->penerbitanSurats, "Status {$status}: jumlah penerbitan harus tetap 1");
+            $this->assertSame($tokenSebelum, $permohonan->fresh()->penerbitanSurats()->first()->verification_token, "Status {$status}: token tidak boleh berubah");
+        }
+    }
+
+    public function test_aktif_status_tampilkan_ringkasan_minimal_dan_header_keamanan(): void
+    {
+        $permohonan = $this->permohonan();
+        $penerbitan = PenerbitanSurat::create([
+            'permohonan_id' => $permohonan->id,
+            'nomor_surat' => '470/0001/KMU/2026',
+            'verification_token' => 'tokaktif0000000000000000',
+            'status' => 'aktif',
+            'tanggal_terbit' => now()->toDateString(),
+            'is_tte' => false,
+        ]);
+
+        $response = $this->get(route('verifikasi.show', $penerbitan->verification_token))
+            ->assertStatus(200);
+
+        $response->assertSee($penerbitan->nomor_surat);
+        $response->assertSee($permohonan->layanan->nama);
+        $response->assertSee('Kecamatan Magelang Utara');
+        $response->assertSee('Tanggal Terbit');
+        $response->assertSee('Status Hukum');
+
+        $content = strtolower($response->getContent());
+        foreach (['nama', 'nik', 'alamat', 'kelurahan'] as $kata) {
+            $this->assertStringNotContainsString($kata, $content, "Data pribadi '$kata' tidak boleh muncul di halaman verifikasi publik.");
+        }
+
+        $response->assertHeaderContains('cache-control', 'no-store');
+        $response->assertHeaderContains('referrer-policy', 'no-referrer');
+    }
+
+    public function test_suspend_status_tampilkan_sedang_dalam_peninjauan(): void
+    {
+        $permohonan = $this->permohonan();
+        $penerbitan = PenerbitanSurat::create([
+            'permohonan_id' => $permohonan->id,
+            'nomor_surat' => '470/0002/KMU/2026',
+            'verification_token' => 'toksuspend00000000000000',
+            'status' => 'suspend',
+            'is_tte' => false,
+        ]);
+
+        $this->get(route('verifikasi.show', $penerbitan->verification_token))
+            ->assertStatus(200)
+            ->assertSee('Surat sedang dalam peninjauan');
+
+        $content = strtolower($this->get(route('verifikasi.show', $penerbitan->verification_token))->getContent());
+        foreach (['nama', 'nik', 'alamat', 'kelurahan'] as $kata) {
+            $this->assertStringNotContainsString($kata, $content);
+        }
+    }
+
+    public function test_dicabut_status_tampilkan_sudah_dicabut_dengan_tanggal(): void
+    {
+        $permohonan = $this->permohonan();
+        $penerbitan = PenerbitanSurat::create([
+            'permohonan_id' => $permohonan->id,
+            'nomor_surat' => '470/0003/KMU/2026',
+            'verification_token' => 'tokdicabut00000000000000',
+            'status' => 'dicabut',
+            'tanggal_terbit' => now()->toDateString(),
+            'is_tte' => false,
+        ]);
+
+        $this->get(route('verifikasi.show', $penerbitan->verification_token))
+            ->assertStatus(200)
+            ->assertSee('Surat telah dicabut');
+
+        $content = strtolower($this->get(route('verifikasi.show', $penerbitan->verification_token))->getContent());
+        foreach (['nama', 'nik', 'alamat', 'kelurahan'] as $kata) {
+            $this->assertStringNotContainsString($kata, $content);
+        }
+    }
+
+    public function test_digantikan_status_tampilkan_pengganti_dan_link_token(): void
+    {
+        $permohonan = $this->permohonan();
+        $replacement = PenerbitanSurat::create([
+            'permohonan_id' => $permohonan->id,
+            'nomor_surat' => '470/0004/KMU/2026',
+            'verification_token' => 'tokreplacement0000000000',
+            'status' => 'aktif',
+            'is_tte' => false,
+        ]);
+        $lama = PenerbitanSurat::create([
+            'permohonan_id' => $permohonan->id,
+            'nomor_surat' => '470/0005/KMU/2026',
+            'verification_token' => 'tokdigcilama000000000000',
+            'status' => 'digantikan',
+            'digantikan_oleh_id' => $replacement->id,
+            'is_tte' => false,
+        ]);
+
+        $response = $this->get(route('verifikasi.show', $lama->verification_token))
+            ->assertStatus(200)
+            ->assertSee('Digantikan oleh surat nomor')
+            ->assertSee($replacement->nomor_surat);
+
+        // Token lama tetap aktif (200), tidak dialihkan; tautan ke token pengganti tersedia.
+        $this->assertStringContainsString(
+            route('verifikasi.show', $replacement->verification_token),
+            $response->getContent()
+        );
+
+        $content = strtolower($response->getContent());
+        foreach (['nama', 'nik', 'alamat', 'kelurahan'] as $kata) {
+            $this->assertStringNotContainsString($kata, $content);
+        }
+    }
+
+    public function test_token_tidak_dikenal_mengembalikan_404_generik(): void
+    {
+        $response = $this->get(route('verifikasi.show', 'tokentosidakdikenal00000'))
+            ->assertStatus(404);
+
+        $content = strtolower($response->getContent());
+        foreach (['nama', 'nik', 'alamat', 'kelurahan'] as $kata) {
+            $this->assertStringNotContainsString($kata, $content);
+        }
+    }
+
+    public function test_token_malformed_mengembalikan_404_generik(): void
+    {
+        $response = $this->get('/verifikasi/!!!')->assertStatus(404);
+
+        $content = strtolower($response->getContent());
+        foreach (['nama', 'nik', 'alamat', 'kelurahan'] as $kata) {
+            $this->assertStringNotContainsString($kata, $content);
+        }
+    }
+
+    public function test_url_nomor_surat_legacy_mengembalikan_404_sama(): void
+    {
+        $response = $this->get('/verifikasi/470/0001/KMU/2026')->assertStatus(404);
+
+        $content = strtolower($response->getContent());
+        foreach (['nama', 'nik', 'alamat', 'kelurahan'] as $kata) {
+            $this->assertStringNotContainsString($kata, $content);
+        }
     }
 
     public function test_token_generation_retries_when_a_candidate_already_exists(): void
