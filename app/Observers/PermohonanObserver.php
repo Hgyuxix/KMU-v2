@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\AuditLog;
 use App\Models\Permohonan;
+use App\Models\PenerbitanSurat;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -12,25 +13,67 @@ class PermohonanObserver
 {
     public function saving(Permohonan $permohonan): void
     {
+        if (!$permohonan->exists) {
+            return;
+        }
+
         if (!$permohonan->isDirty('nomor_surat')) {
             return;
         }
 
         if (!filled($permohonan->nomor_surat)) {
-            $permohonan->verifikasi_token = null;
-
+            // Nomor surat dikosongkan: token dan penerbitan tidak boleh
+            // dihapus atau diregenerasi. Biarkan tetap apa adanya.
             return;
         }
 
+        $penerbitan = $permohonan->penerbitanSurats()
+            ->where('status', 'aktif')
+            ->latest('id')
+            ->first();
+
+        if (!$penerbitan) {
+            // Belum ada penerbitan untuk permohonan ini: buat satu
+            // penerbitan baru. Ini hanya terjadi pada penerbitan pertama,
+            // bukan setiap kali permohonan disimpan ulang.
+            $token = $this->generateUniqueToken();
+
+            $penerbitan = PenerbitanSurat::create([
+                'permohonan_id' => $permohonan->id,
+                'nomor_surat' => $permohonan->nomor_surat,
+                'verification_token' => $token,
+                'tanggal_terbit' => now(),
+                'status' => 'aktif',
+                'is_tte' => false,
+                'diterbitkan_oleh' => Auth::id() ?? $permohonan->dibuat_oleh,
+            ]);
+        } else {
+            // Penerbitan aktif terbaru sudah ada: gunakan kembali, perbarui
+            // nomor surat jika berubah. Jangan buat penerbitan baru dan
+            // jangan regenerasi token.
+            $penerbitan->update([
+                'nomor_surat' => $permohonan->nomor_surat,
+            ]);
+
+            $token = $penerbitan->verification_token;
+        }
+
+        // permohonans.verifikasi_token hanya ditulis kembali sebagai fallback
+        // baca untuk kompatibilitas dengan kode dan tes lama yang masih
+        // memakai kolom ini. Sumber kebenaran tetap
+        // penerbitan_surats.verification_token.
+        $permohonan->verifikasi_token = $token;
+    }
+
+    private function generateUniqueToken(): string
+    {
         for ($attempt = 0; $attempt < 10; $attempt++) {
             $token = Str::random(24);
 
-            if (!Permohonan::query()
-                ->where('verifikasi_token', $token)
+            if (!PenerbitanSurat::query()
+                ->where('verification_token', $token)
                 ->exists()) {
-                $permohonan->verifikasi_token = $token;
-
-                return;
+                return $token;
             }
         }
 
