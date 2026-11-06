@@ -101,6 +101,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             '/kelurahan/pengajuan/{permohonan}/arsip-surat',
             [PermohonanController::class, 'uploadArsipSurat']
         )->name('kelurahan.pengajuan.arsip-surat.upload');
+
+        Route::post(
+            '/kelurahan/pengajuan/{permohonan}/pencabutan',
+            [PermohonanController::class, 'pencabutan']
+        )->name('kelurahan.pengajuan.pencabutan');
     });
 
     Route::middleware('role:kelurahan,kecamatan,fo,kasi_pemerintahan,lurah,kasi_umum,sekcam,camat')->group(function () {

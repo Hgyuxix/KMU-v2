@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Layanan;
+use App\Models\PenerbitanSurat;
 use App\Models\Permohonan;
 use App\Models\Persyaratan;
 use App\Services\ApprovalStageService;
 use App\Services\NikEncryptionService;
+use App\Services\PencabutanSuratService;
 use App\Services\PermohonanDocumentService;
 use App\Services\PermohonanService;
 use App\Services\SuratGenerator;
@@ -21,6 +23,7 @@ class PermohonanController extends Controller
     {
         $query = Permohonan::with([
             'layanan',
+            'penerbitanSurats',
             'dokumenPersyaratans' => fn ($query) => $query
                 ->where('jenis', 'arsip_surat')
                 ->whereDoesntHave('dokumenPengganti'),
@@ -570,5 +573,33 @@ class PermohonanController extends Controller
             : null;
 
         return view('permohonan.statement', compact('permohonan', 'persyaratan', 'nikPlain', 'suratDraft'));
+    }
+
+    public function pencabutan(Request $request, Permohonan $permohonan, PencabutanSuratService $service)
+    {
+        abort_unless($request->user()->role === 'fo', 403, 'Hanya FO yang dapat mengajukan pencabutan.');
+
+        $penerbitan = $permohonan->penerbitanSurats()
+            ->where('status', 'aktif')
+            ->latest('id')
+            ->first();
+
+        abort_unless($penerbitan, 404, 'Penerbitan aktif tidak ditemukan untuk pengajuan ini.');
+
+        $validated = $request->validate([
+            'alasan' => 'required|string',
+        ]);
+
+        try {
+            $service->ajukanPencabutan($penerbitan, $request->user(), $validated['alasan']);
+
+            return redirect()
+                ->route('kelurahan.index')
+                ->with('success', 'Pengajuan pencabutan surat berhasil diajukan dan menunggu konfirmasi.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()
+                ->withErrors($e->errors())
+                ->withInput();
+        }
     }
 }

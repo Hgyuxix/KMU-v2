@@ -168,6 +168,25 @@
                                                 @method('PATCH')
                                                 <button class="table-link" type="submit">Selesai →</button>
                                             </form>
+                                            @php
+                                                $penerbitanAktif = $permohonan->penerbitanSurats
+                                                    ->where('status', 'aktif')
+                                                    ->first();
+                                                $pencabutanMenunggu = $penerbitanAktif
+                                                    ? $penerbitanAktif->revocations
+                                                        ->where('status', 'menunggu_konfirmasi')
+                                                        ->isNotEmpty()
+                                                    : false;
+                                            @endphp
+
+                                            @if($penerbitanAktif && !$pencabutanMenunggu)
+                                                <form method="POST" action="{{ route('kelurahan.pengajuan.pencabutan', $permohonan) }}">
+                                                    @csrf
+                                                    <button class="table-link" type="submit" onclick="return confirm('Ajukan pencabutan surat ini?')">Ajukan Pencabutan →</button>
+                                                </form>
+                                            @elseif($pencabutanMenunggu)
+                                                <span class="table-link" style="color:#c2410c;cursor:default">Pencabutan menunggu konfirmasi</span>
+                                            @endif
                                         </div>
 
                                     @else
