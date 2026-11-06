@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Layanan;
+use App\Models\PencabutanSurat;
 use App\Models\PenerbitanSurat;
 use App\Models\Permohonan;
 use App\Models\Persyaratan;
@@ -596,6 +597,34 @@ class PermohonanController extends Controller
             return redirect()
                 ->route('kelurahan.index')
                 ->with('success', 'Pengajuan pencabutan surat berhasil diajukan dan menunggu konfirmasi.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()
+                ->withErrors($e->errors())
+                ->withInput();
+        }
+    }
+
+    public function konfirmasiPencabutan(Request $request, PencabutanSurat $pencabutan, PencabutanSuratService $service)
+    {
+        abort_unless(
+            in_array($request->user()->role, config('pencabutan.pejabat_roles', []), true),
+            403,
+            'Hanya pejabat berwenang yang dapat mengonfirmasi pencabutan.'
+        );
+
+        $validated = $request->validate([
+            'hasil' => 'required|in:salah,tidak_salah',
+            'catatan' => 'required|string',
+        ]);
+
+        try {
+            $service->konfirmasiPencabutan($pencabutan, $request->user(), $validated['hasil'], $validated['catatan']);
+
+            $label = $validated['hasil'] === 'salah' ? 'ditolak' : 'disetujui';
+
+            return redirect()
+                ->route('workflow.index')
+                ->with('success', 'Konfirmasi pencabutan berhasil: ' . $label . '.');
         } catch (\Illuminate\Validation\ValidationException $e) {
             return back()
                 ->withErrors($e->errors())

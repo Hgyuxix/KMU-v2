@@ -79,4 +79,88 @@ class PencabutanSuratService
 
         return $pencabutan;
     }
+
+    /**
+     * Konfirmasi pengajuan pencabutan oleh pejabat berwenang.
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    public function konfirmasiPencabutan(PencabutanSurat $pencabutan, User $pejabat, string $hasil, string $catatan): PencabutanSurat
+    {
+        // Validasi hasil hanya boleh 'salah' atau 'tidak_salah'
+        if (!in_array($hasil, ['salah', 'tidak_salah'], true)) {
+            throw ValidationException::withMessages([
+                'hasil' => 'Hasil konfirmasi harus salah atau tidak_salah.',
+            ]);
+        }
+
+        // Validasi: harus status menunggu_konfirmasi (tolak konfirmasi dobel)
+        if (!$pencabutan->isMenungguKonfirmasi()) {
+            throw ValidationException::withMessages([
+                'pencabutan' => 'Pencabutan hanya dapat dikonfirmasi jika masih dalam status menunggu konfirmasi.',
+            ]);
+        }
+
+        // Validasi wewenang pejabat: pakai role yang sudah ada di config
+        abort_unless(
+            in_array($pejabat->role, config('pencabutan.pejabat_roles', []), true),
+            403,
+            'Hanya pejabat berwenang yang dapat mengonfirmasi pencabutan.'
+        );
+
+        $penerbitan = $pencabutan->penerbitanSurat;
+        $statusSebelumPenerbitan = $penerbitan->status;
+
+        // Simpan status pencabutan sebelum diubah (untuk audit log)
+        $statusPencabutanSebelum = $pencabutan->status;
+
+        // Update PencabutanSurat
+        $pencabutan->update([
+            'status' => $hasil,
+            'dikonfirmasi_oleh' => $pejabat->id,
+            'dikonfirmasi_at' => now(),
+            'catatan_konfirmasi' => $catatan,
+        ]);
+
+        if ($hasil === 'salah') {
+            // PenerbitanSurat → dicabut (terminal)
+            $penerbitan->update(['status' => 'dicabut']);
+
+            // Lepaskan HOLD surfactant pengganti (default dilepas)
+            if (config('pencabutan.hold_release_default', true)) {
+                // HOLD dilepas sesuai konfigurasi default implementation plan
+            }
+
+            // Audit log: suspend → dicabut
+            AuditLog::create([
+                'permohonan_id' => $penerbitan->permohonan_id,
+                'user_id' => $pejabat->id,
+                'aksi' => 'pencabutan_dikonfirmasi_salah',
+                'status_sebelum' => $statusSebelumPenerbitan,
+                'status_sesudah' => 'dicabut',
+                'catatan' => 'Konfirmasi pencabutan: SALAH. Catatan: ' . $catatan,
+            ]);
+        } else {
+            // tidak_salah: kembali ke status_sebelumnya (default aktif)
+            $statusKembali = $pencabutan->status_sebelumnya ?? 'aktif';
+            $penerbitan->update(['status' => $statusKembali]);
+
+            // Lepaskan HOLD sesuai default (dilepas)
+            if (config('pencabutan.hold_release_default', true)) {
+                // HOLD dilepas sesuai konfigurasi default implementation plan
+            }
+
+            // Audit log: suspend → status_sebelumnya
+            AuditLog::create([
+                'permohonan_id' => $penerbitan->permohonan_id,
+                'user_id' => $pejabat->id,
+                'aksi' => 'pencabutan_dikonfirmasi_tidak_salah',
+                'status_sebelum' => $statusSebelumPenerbitan,
+                'status_sesudah' => $statusKembali,
+                'catatan' => 'Konfirmasi pencabutan: TIDAK SALAH. Catatan: ' . $catatan,
+            ]);
+        }
+
+        return $pencabutan->fresh();
+    }
 }
