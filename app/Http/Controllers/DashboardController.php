@@ -101,6 +101,7 @@ class DashboardController extends Controller
             'auditLogs.dokumenPersyaratan.persyaratan',
             'pemroses',
             'penyelesai',
+            'penerbitanSurats.revocations',
         ]);
 
         $documents = $permohonan->dokumenPersyaratans;

@@ -188,6 +188,52 @@ class VerifikasiTokenTest extends TestCase
         }
     }
 
+    public function test_semua_status_publik_tidak_mengandung_data_pribadi_warga(): void
+    {
+        foreach (['aktif', 'suspend', 'dicabut', 'digantikan'] as $status) {
+            $permohonan = $this->permohonan();
+            $replacement = null;
+
+            if ($status === 'digantikan') {
+                $replacement = PenerbitanSurat::create([
+                    'permohonan_id' => $permohonan->id,
+                    'nomor_surat' => '470/0010/KMU/2026',
+                    'verification_token' => Str::random(24),
+                    'status' => 'aktif',
+                    'is_tte' => false,
+                ]);
+            }
+
+            $penerbitan = PenerbitanSurat::create([
+                'permohonan_id' => $permohonan->id,
+                'nomor_surat' => '470/0009/KMU/2026',
+                'verification_token' => Str::random(24),
+                'status' => $status,
+                'digantikan_oleh_id' => $replacement?->id,
+                'tanggal_terbit' => now()->toDateString(),
+                'is_tte' => false,
+            ]);
+
+            $response = $this->get(route('verifikasi.show', $penerbitan->verification_token))
+                ->assertOk()
+                ->assertSee($penerbitan->nomor_surat)
+                ->assertSee($permohonan->layanan->nama)
+                ->assertSee('Tanggal Terbit')
+                ->assertSee('Instansi')
+                ->assertSee('Status Hukum')
+                ->assertHeader('Content-Type', 'text/html; charset=UTF-8');
+
+            foreach ([
+                'Warga Ringkasan',
+                'NIK-RAHASIA-FIXTURE',
+                'ALAMAT-RAHASIA-FIXTURE',
+                'Kelurahan Token',
+            ] as $privateValue) {
+                $response->assertDontSee($privateValue);
+            }
+        }
+    }
+
     public function test_token_tidak_dikenal_mengembalikan_404_generik(): void
     {
         $response = $this->get(route('verifikasi.show', 'tokentosidakdikenal00000'))

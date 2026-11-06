@@ -451,6 +451,45 @@
 
             <!-- 5. Workflow -->
             <div class="action-card">
+                <div style="margin-bottom:16px">
+                    <strong style="display:block;margin-bottom:10px">Riwayat Penerbitan Surat</strong>
+                    @forelse($permohonan->penerbitanSurats->sortBy('tanggal_terbit') as $penerbitan)
+                        <div style="border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-bottom:10px">
+                            <div>
+                                <strong>{{ $penerbitan->nomor_surat ?? 'Nomor surat belum tersedia' }}</strong>
+                                <span class="status-badge status-{{ $penerbitan->status }}">{{ ucfirst($penerbitan->status) }}</span>
+                            </div>
+                            <div style="font-size:12px;color:#64748b;margin-top:4px">
+                                Tanggal terbit:
+                                {{ $penerbitan->tanggal_terbit?->format('d/m/Y') ?? '-' }}
+                            </div>
+
+                            @foreach($penerbitan->revocations->sortBy('diajukan_at') as $pencabutan)
+                                <div style="font-size:12px;color:#475569;margin-top:8px">
+                                    <div>
+                                        {{ ucfirst($pencabutan->status_sebelumnya ?? 'status tidak tercatat') }}
+                                        → Suspend
+                                        ({{ $pencabutan->diajukan_at?->format('d/m/Y H:i') ?? '-' }})
+                                    </div>
+                                    @if($pencabutan->dikonfirmasi_at)
+                                        <div>
+                                            Suspend →
+                                            {{ $pencabutan->status === 'salah'
+                                                ? 'Dicabut'
+                                                : ucfirst($pencabutan->status_sebelumnya ?? 'aktif') }}
+                                            ({{ $pencabutan->dikonfirmasi_at->format('d/m/Y H:i') }})
+                                        </div>
+                                    @else
+                                        <div>Menunggu konfirmasi.</div>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    @empty
+                        <div style="font-size:12px;color:#94a3b8">Belum ada penerbitan surat.</div>
+                    @endforelse
+                </div>
+
                 <div class="action-help">
                     <strong>Monitoring Permohonan</strong>
                     <div style="margin-top:6px">

@@ -128,6 +128,44 @@ class PencabutanSuratTest extends TestCase
         ]);
     }
 
+    public function test_riwayat_penerbitan_dan_pencabutan_hanya_terlihat_di_dashboard_kecamatan(): void
+    {
+        $kelurahan = $this->kelurahan('Kelurahan Riwayat');
+        $layanan = $this->layanan($kelurahan, 'Layanan Riwayat');
+        $permohonan = $this->permohonan($layanan, $kelurahan);
+        $penerbitan = $this->penerbitanAktif($permohonan);
+        $pengaju = $this->foUser($kelurahan);
+        $pejabat = $this->nonFoUser();
+
+        $penerbitan->update(['status' => 'dicabut']);
+        PencabutanSurat::create([
+            'penerbitan_surat_id' => $penerbitan->id,
+            'diajukan_oleh' => $pengaju->id,
+            'alasan' => 'Alasan internal tidak ditampilkan dalam riwayat.',
+            'diajukan_at' => '2026-11-05 09:00:00',
+            'status' => 'salah',
+            'dikonfirmasi_oleh' => $pejabat->id,
+            'dikonfirmasi_at' => '2026-11-05 10:00:00',
+            'catatan_konfirmasi' => 'Catatan internal tidak ditampilkan.',
+            'status_sebelumnya' => 'aktif',
+        ]);
+
+        $this->actingAs($pejabat)
+            ->get(route('dashboard.pengajuan.show', $permohonan))
+            ->assertOk()
+            ->assertSee('Riwayat Penerbitan Surat')
+            ->assertSee($penerbitan->nomor_surat)
+            ->assertSee('Aktif')
+            ->assertSee('Dicabut')
+            ->assertSee('05/11/2026')
+            ->assertDontSee('Alasan internal tidak ditampilkan')
+            ->assertDontSee('Catatan internal tidak ditampilkan');
+
+        $this->actingAs($pengaju)
+            ->get(route('dashboard.pengajuan.show', $permohonan))
+            ->assertStatus(302);
+    }
+
     public function test_user_bukan_fo_ditolak(): void
     {
         $kelurahan = $this->kelurahan();
