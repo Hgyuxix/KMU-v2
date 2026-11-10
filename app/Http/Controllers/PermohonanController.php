@@ -66,9 +66,12 @@ class PermohonanController extends Controller
 
     public function showRejected(Request $request, Permohonan $permohonan)
     {
+        $user = $request->user();
+
         abort_unless(
-            $request->user()->role === 'fo'
-                && (int) $request->user()->kelurahan_id === (int) $permohonan->kelurahan_id,
+            $user->isKelurahan()
+                && (int) $permohonan->kelurahan_id
+                    === (int) $user->kelurahan_id,
             403
         );
         abort_unless($permohonan->status === 'ditolak', 404);

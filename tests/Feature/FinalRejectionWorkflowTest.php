@@ -244,6 +244,34 @@ class FinalRejectionWorkflowTest extends TestCase
             ->assertDontSee('Kirim ulang');
     }
 
+    public function test_rejected_detail_is_scoped_to_the_kelurahan_and_requires_rejected_status(): void
+    {
+        [$kelurahan, , $permohonan] = $this->createPermohonan();
+        $fo = $this->fo($kelurahan);
+        $permohonan->update([
+            'status' => 'ditolak',
+            'alasan_penolakan' => 'Alasan yang hanya boleh dilihat kelurahan pemilik.',
+        ]);
+
+        $otherKelurahan = Kelurahan::create(['nama' => 'Kelurahan Lain']);
+        $otherFo = $this->fo($otherKelurahan);
+
+        $this->actingAs($otherFo)
+            ->get(route('kelurahan.pengajuan.ditolak', $permohonan))
+            ->assertForbidden();
+
+        $this->actingAs($fo)
+            ->get(route('kelurahan.pengajuan.ditolak', $permohonan))
+            ->assertOk()
+            ->assertSee('Alasan yang hanya boleh dilihat kelurahan pemilik.');
+
+        $permohonan->update(['status' => 'diajukan']);
+
+        $this->actingAs($fo)
+            ->get(route('kelurahan.pengajuan.ditolak', $permohonan))
+            ->assertNotFound();
+    }
+
     public function test_reviewer_rejection_route_validates_and_submits_to_workflow_service(): void
     {
         [$kelurahan, , $permohonan] = $this->createPermohonan();
