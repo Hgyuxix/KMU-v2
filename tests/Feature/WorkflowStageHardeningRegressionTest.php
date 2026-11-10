@@ -975,7 +975,7 @@ class WorkflowStageHardeningRegressionTest extends TestCase
         $persyaratan = Persyaratan::create([
             'layanan_id' => $layanan->id,
             'nama' => 'Surat Pernyataan',
-            'wajib' => false,
+            'wajib' => true,
             'butuh_ttd_warga' => true,
             'tipe_file' => 'pdf',
             'maks_size' => 2048,
@@ -992,6 +992,78 @@ class WorkflowStageHardeningRegressionTest extends TestCase
             'jenis' => 'ttd_warga',
             'file_path' => 'dokumen/test/surat-pernyataan.pdf',
             'file_original_name' => 'surat-pernyataan.pdf',
+        ]);
+        $review = $document->documentReviews()->create([
+            'stage' => 'kasi_pemerintahan_review',
+            'status' => 'belum_dicek',
+        ]);
+        $approveRoute = route('workflow.approve', $permohonan);
+
+        $this->actingAs($reviewer)
+            ->from(route('workflow.show', $permohonan))
+            ->patch($approveRoute)
+            ->assertRedirect(route('workflow.show', $permohonan))
+            ->assertSessionHasErrors('dokumen');
+        $this->assertSame('kasi_pemerintahan_review', $permohonan->fresh()->current_stage);
+
+        $review->update([
+            'status' => 'tidak_sesuai',
+            'reviewed_by' => $reviewer->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $this->actingAs($reviewer)
+            ->from(route('workflow.show', $permohonan))
+            ->patch($approveRoute)
+            ->assertRedirect(route('workflow.show', $permohonan))
+            ->assertSessionHasErrors('dokumen');
+        $this->assertSame('kasi_pemerintahan_review', $permohonan->fresh()->current_stage);
+
+        $review->update([
+            'status' => 'sesuai',
+            'reviewed_by' => $reviewer->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $this->actingAs($reviewer)
+            ->patch($approveRoute)
+            ->assertRedirect(route('workflow.index'));
+        $this->assertSame('lurah_review', $permohonan->fresh()->current_stage);
+    }
+
+    public function test_kasi_pemerintahan_must_mark_optional_signature_sesuai_before_tte_stage(): void
+    {
+        $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Review TTD Opsional']);
+        $reviewer = User::factory()->create([
+            'role' => 'kasi_pemerintahan',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $layanan = Layanan::create([
+            'nama' => 'Layanan TTD Review Opsional',
+            'aktif' => true,
+            'alur_tte' => 'lurah_saja',
+        ]);
+        $persyaratan = Persyaratan::create([
+            'layanan_id' => $layanan->id,
+            'nama' => 'Surat Pernyataan Opsional',
+            'wajib' => false,
+            'butuh_ttd_warga' => true,
+            'tipe_file' => 'pdf',
+            'maks_size' => 2048,
+        ]);
+        $permohonan = $this->createPermohonan(
+            $layanan,
+            $kelurahan,
+            'kasi_pemerintahan_review'
+        );
+        $document = DokumenPersyaratan::create([
+            'permohonan_id' => $permohonan->id,
+            'persyaratan_id' => $persyaratan->id,
+            'uuid' => (string) Str::uuid(),
+            'jenis' => 'ttd_warga',
+            'file_path' => 'dokumen/test/surat-pernyataan-opsional.pdf',
+            'file_original_name' => 'surat-pernyataan-opsional.pdf',
         ]);
         $review = $document->documentReviews()->create([
             'stage' => 'kasi_pemerintahan_review',
