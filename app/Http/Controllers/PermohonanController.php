@@ -115,10 +115,7 @@ class PermohonanController extends Controller
             'persyaratans' => fn ($query) => $query->where('aktif', true),
         ]);
 
-        $butuhTtdWarga = $layanan->persyaratans
-        ->contains('butuh_ttd_warga', true);
-
-        if ($butuhTtdWarga) {
+        if ($layanan->requiresTtdWarga()) {
             $permohonan->update([
                 'current_stage' => 'fo_ttd_warga',
             ]);

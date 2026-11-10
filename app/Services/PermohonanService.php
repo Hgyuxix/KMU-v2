@@ -749,8 +749,11 @@ class PermohonanService
         Layanan $layanan,
         Request $request
         ): void {
+        $ttdWargaPersyaratanIds = $layanan->ttdWargaPersyaratans()
+            ->pluck('id');
+
         foreach ($layanan->persyaratans as $persyaratan) {
-            if ($persyaratan->butuh_ttd_warga) {
+            if ($ttdWargaPersyaratanIds->contains($persyaratan->id)) {
                 continue;
             }
 
