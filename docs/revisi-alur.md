@@ -67,7 +67,7 @@ Observer merekam perpindahan `current_stage` sebagai teks pada `catatan` (`tahap
 
 - `fo_ttd_warga` hanya dipilih bila layanan memiliki persyaratan aktif dengan `butuh_ttd_warga`; setelah input, FO mencetak, pemohon tanda tangan, lalu FO mengunggah scan sebelum review Kasi. Berkas non-TTD dikirim saat input melalui `PermohonanService::createPermohonan/storeRegularRequirementFiles`; persyaratan TTD ditunda dari upload awal. Rujukan: [`PermohonanController.php`](../app/Http/Controllers/PermohonanController.php#L93), [`PermohonanService.php`](../app/Services/PermohonanService.php#L729), dan [`ttd-warga.blade.php`](../resources/views/kelurahan/ttd-warga.blade.php#L117).
 - `dokumen_persyaratans.jenis` membedakan antara lain `ttd_warga` dan `arsip_surat`. Controller menandai arsip saat FO mengunggah scan surat pada `fo_finalisasi` dan mencatat `arsip_surat_diunggah`; migration jenis dokumen ada di [`2026_11_02_000000_add_arsip_surat_to_document_type_enum.php`](../database/migrations/2026_11_02_000000_add_arsip_surat_to_document_type_enum.php#L8), dan penyimpanan/audit arsip di [`PermohonanController.php`](../app/Http/Controllers/PermohonanController.php#L272).
-- `document_reviews` menyimpan satu baris per dokumen dan `stage`, dengan status `belum_dicek`, `sesuai`, atau `tidak_sesuai`; pasangan dokumen+stage unik. `ensureStageReviews` membuat baris untuk **semua** tahap reviewer, sedangkan approve mewajibkan review untuk Kasi Pemerintahan, Kasi Umum, dan Sekcam—bukan Lurah/Camat yang menandatangani TTE. UI juga menonaktifkan keputusan per-dokumen untuk tahap TTE. Rujukan: [`DocumentReview.php`](../app/Models/DocumentReview.php#L10), [`2026_09_30_161554_create_document_reviews_table.php`](../database/migrations/2026_09_30_161554_create_document_reviews_table.php#L12), [`ApprovalStageService.php`](../app/Services/ApprovalStageService.php#L285), [`ApprovalStageService.php`](../app/Services/ApprovalStageService.php#L314), dan [`workflow/show.blade.php`](../resources/views/workflow/show.blade.php#L285).
+- `document_reviews` menyimpan satu baris per dokumen dan `stage`, dengan status `belum_dicek`, `sesuai`, atau `tidak_sesuai`; pasangan dokumen+stage unik. Pada baseline sebelum revisi 3, `ensureStageReviews` membuat baris untuk semua tahap reviewer dan approve mewajibkan review di Kasi Pemerintahan, Kasi Umum, dan Sekcam. Keputusan dan implementasi R3 yang berlaku sekarang dibatasi ke Kasi Pemerintahan; lihat bagian 9. Rujukan skema: [`DocumentReview.php`](../app/Models/DocumentReview.php#L10) dan [`2026_09_30_161554_create_document_reviews_table.php`](../database/migrations/2026_09_30_161554_create_document_reviews_table.php#L12).
 
 ### Nomor surat, penerbitan, dan arsip
 
@@ -153,11 +153,11 @@ Mohon putuskan apakah “tolak” final, kembali ke FO, atau kombinasi dengan kr
 
 Query read-only juga menunjukkan **0** permohonan berstatus `diajukan`/`revisi` dengan review non-Kasi pending; semua 4 permohonan terbuka berada di `kasi_pemerintahan_review`. Dari empat itu, 9 baris review Kasi masih `belum_dicek` di 3 permohonan. Angka permohonan unik dapat tumpang tindih antar-tahap, sehingga total 16 adalah hasil per tahap; baris review total tetap 74.
 
-Usulan cutover:
+Perlakuan yang diputuskan:
 
-- Record terbuka yang sudah berada pada tahap non-Kasi (jika ada di database lain) tetap lanjut dari tahapnya; dokumen tetap bisa dilihat, tetapi review `belum_dicek` lama tidak menjadi syarat approve baru.
-- Jangan menghapus atau menulis ulang 74 baris histori pada `dev-copy`. Karena semua terkait permohonan selesai, tampilkan sebagai review legacy/bukan indikator pekerjaan aktif.
-- Jika status `belum_dicek` yang tersimpan dianggap membingungkan, pilihan perubahan data harus disetujui terpisah: biarkan sebagai histori dengan label “tidak berlaku untuk alur baru”, atau ubah ke status histori eksplisit (mis. `dilewati`) disertai audit. Opsi kedua membutuhkan perluasan nilai status dan keputusan bahwa transformasi historis diizinkan; tidak dilakukan dalam audit ini.
+- Permohonan aktif yang sudah di tahap non-Kasi tetap lanjut dari tahapnya; dokumen dapat dilihat dan review `belum_dicek` lama bukan syarat approve.
+- Jangan menghapus atau mengubah 74 baris histori pada `dev-copy`. Semuanya milik permohonan selesai dan tetap menjadi legacy; tidak ada migrasi atau backfill review.
+- Baris review lama tidak dipakai sebagai syarat approve di tahap non-Kasi. Review Kasi untuk dokumen `ttd_warga` tetap dibaca oleh gerbang R2; R3 tidak mengubah, menghapus, atau memindahkan review Kasi tersebut.
 
 ## 6. Status bar per role
 
@@ -206,6 +206,14 @@ Gerbang TTE Lurah/Camat juga berlaku ketika layanan tidak mensyaratkan TTD warga
 
 Keputusan terkait penolakan final, bar tahap/riwayat detail, preview hanya dari penerbitan `aktif`, penerbitan sesudah persetujuan terakhir, dan larangan pencabutan selain penerbitan aktif tetap sebagaimana keputusan pengguna sebelumnya. Pemindahan pembuatan penerbitan dari observer ke service eksplisit masuk backlog setelah R2–R5 stabil; bukan bagian implementasi ini.
 
-## 9. Pertanyaan terbuka dan backlog
+## 9. Keputusan revisi 3
 
-Belum ada pertanyaan keputusan yang menghalangi R2. Item backlog yang disetujui adalah memindahkan pembuatan penerbitan dari observer ke service eksplisit setelah R2 sampai R5 stabil.
+Review dan pembaruan status per-dokumen hanya dilakukan pada `kasi_pemerintahan_review`. `ensureStageReviews` hanya membuat baris review untuk tahap tersebut; record lama di tahap lain tidak dihapus atau diperbarui. Pada approve, status dokumen `sesuai` diwajibkan hanya untuk Kasi Pemerintahan. Kasi Umum dan Sekcam cukup meneruskan permohonan; Lurah dan Camat tetap menjalankan TTE, termasuk gerbang tanda tangan warga R2.
+
+Endpoint update status memberi 403 kecuali aktor adalah Kasi Pemerintahan yang sedang berada pada tahap Kasi Pemerintahan dan berwenang atas permohonan itu. Batas kelurahan tetap diberlakukan. Di halaman workflow, kontrol keputusan per dokumen hanya tampak pada tahap Kasi; reviewer tahap lain tetap dapat membuka dokumen tanpa memberi keputusan dokumen.
+
+74 baris review tahap non-Kasi di `dev-copy` tetap dipertahankan utuh sebagai histori legacy dan tidak menjadi prasyarat approve. Tidak ada perubahan urutan tahap, revisi, penolakan, dashboard, atau data.
+
+## 10. Pertanyaan terbuka dan backlog
+
+Belum ada pertanyaan keputusan yang menghalangi R3. Item backlog yang disetujui adalah memindahkan pembuatan penerbitan dari observer ke service eksplisit setelah R2 sampai R5 stabil.

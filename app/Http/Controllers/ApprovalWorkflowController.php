@@ -199,11 +199,7 @@ class ApprovalWorkflowController extends Controller
         string $uuid,
         ApprovalStageService $workflow
     ) {
-        $data = $request->validate([
-            'status' => ['required', 'in:sesuai,tidak_sesuai'],
-        ]);
-
-        $review = DB::transaction(function () use ($request, $uuid, $data, $workflow) {
+        $review = DB::transaction(function () use ($request, $uuid, $workflow) {
             $documentSnapshot = DokumenPersyaratan::query()
                 ->where('uuid', $uuid)
                 ->firstOrFail();
@@ -212,7 +208,16 @@ class ApprovalWorkflowController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($documentSnapshot->permohonan_id);
 
-            abort_unless($workflow->canAct($request->user(), $lockedPermohonan), 403);
+            abort_unless(
+                $request->user()->role === 'kasi_pemerintahan'
+                    && $lockedPermohonan->current_stage === 'kasi_pemerintahan_review'
+                    && $workflow->canAct($request->user(), $lockedPermohonan),
+                403
+            );
+
+            $data = $request->validate([
+                'status' => ['required', 'in:sesuai,tidak_sesuai'],
+            ]);
 
             $dokumen = DokumenPersyaratan::query()
                 ->with('persyaratan')

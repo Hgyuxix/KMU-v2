@@ -508,11 +508,21 @@ class WorkflowStageHardeningRegressionTest extends TestCase
         }
     }
 
-    public function test_kasi_umum_and_sekcam_still_require_current_stage_document_reviews(): void
+    public function test_kasi_umum_and_sekcam_can_continue_without_document_reviews(): void
     {
         foreach ([
-            ['role' => 'kasi_umum', 'stage' => 'kasi_umum_review'],
-            ['role' => 'sekcam', 'stage' => 'sekcam_review'],
+            [
+                'role' => 'kasi_umum',
+                'stage' => 'kasi_umum_review',
+                'next_stage' => 'sekcam_review',
+                'audit_note' => 'Tahap berpindah dari Pemeriksaan Kasi Umum ke Pemeriksaan Sekcam.',
+            ],
+            [
+                'role' => 'sekcam',
+                'stage' => 'sekcam_review',
+                'next_stage' => 'camat_review',
+                'audit_note' => 'Tahap berpindah dari Pemeriksaan Sekcam ke Persetujuan Camat.',
+            ],
         ] as $case) {
             $kelurahan = Kelurahan::create(['nama' => 'Kelurahan ' . $case['role']]);
             $reviewer = User::factory()->create([
@@ -537,7 +547,7 @@ class WorkflowStageHardeningRegressionTest extends TestCase
                 $kelurahan,
                 $case['stage']
             );
-            DokumenPersyaratan::create([
+            $document = DokumenPersyaratan::create([
                 'permohonan_id' => $permohonan->id,
                 'persyaratan_id' => $persyaratan->id,
                 'uuid' => (string) Str::uuid(),
@@ -546,13 +556,172 @@ class WorkflowStageHardeningRegressionTest extends TestCase
             ]);
 
             $this->actingAs($reviewer)
-                ->from(route('workflow.show', $permohonan))
-                ->patch(route('workflow.approve', $permohonan))
-                ->assertRedirect(route('workflow.show', $permohonan))
-                ->assertSessionHasErrors('dokumen');
+                ->get(route('workflow.show', $permohonan))
+                ->assertOk()
+                ->assertDontSee('id="decision-actions"', false)
+                ->assertSee($case['role'] . '.pdf')
+                ->assertSee('Pemeriksaan per dokumen dilakukan oleh Kasi Pemerintahan.');
 
-            $this->assertSame($case['stage'], $permohonan->fresh()->current_stage);
+            $this->actingAs($reviewer)
+                ->patch(route('workflow.approve', $permohonan))
+                ->assertRedirect(route('workflow.index'))
+                ->assertSessionHasNoErrors();
+
+            $this->assertSame($case['next_stage'], $permohonan->fresh()->current_stage);
+            $this->assertDatabaseMissing('document_reviews', [
+                'dokumen_persyaratan_id' => $document->id,
+                'stage' => $case['stage'],
+            ]);
+            $this->assertDatabaseHas('audit_logs', [
+                'permohonan_id' => $permohonan->id,
+                'user_id' => $reviewer->id,
+                'aksi' => 'tahap_diperbarui',
+                'status_sebelum' => 'diajukan',
+                'status_sesudah' => 'diajukan',
+                'catatan' => $case['audit_note'],
+            ]);
         }
+    }
+
+    public function test_only_kasi_pemerintahan_can_update_document_status(): void
+    {
+        foreach ([
+            ['role' => 'lurah', 'stage' => 'lurah_review', 'kelurahan_id' => true],
+            ['role' => 'kasi_umum', 'stage' => 'kasi_umum_review', 'kelurahan_id' => false],
+            ['role' => 'sekcam', 'stage' => 'sekcam_review', 'kelurahan_id' => false],
+            ['role' => 'camat', 'stage' => 'camat_review', 'kelurahan_id' => false],
+            [
+                'role' => 'kasi_pemerintahan',
+                'stage' => 'kasi_umum_review',
+                'kelurahan_id' => true,
+            ],
+        ] as $case) {
+            $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Status ' . $case['role']]);
+            $reviewer = User::factory()->create([
+                'role' => $case['role'],
+                'kelurahan_id' => $case['kelurahan_id'] ? $kelurahan->id : null,
+                'is_active' => true,
+            ]);
+            $kasi = User::factory()->create([
+                'role' => 'kasi_pemerintahan',
+                'kelurahan_id' => $kelurahan->id,
+                'is_active' => true,
+            ]);
+            $layanan = Layanan::create([
+                'nama' => 'Layanan Status ' . $case['role'],
+                'aktif' => true,
+                'alur_tte' => 'lurah_dan_camat',
+            ]);
+            $persyaratan = Persyaratan::create([
+                'layanan_id' => $layanan->id,
+                'nama' => 'Dokumen Status',
+                'wajib' => true,
+                'tipe_file' => 'pdf',
+                'maks_size' => 2048,
+            ]);
+            $permohonan = $this->createPermohonan(
+                $layanan,
+                $kelurahan,
+                $case['stage']
+            );
+            $document = DokumenPersyaratan::create([
+                'permohonan_id' => $permohonan->id,
+                'persyaratan_id' => $persyaratan->id,
+                'uuid' => (string) Str::uuid(),
+                'file_path' => 'dokumen/test/status-' . $case['role'] . '.pdf',
+                'file_original_name' => 'status.pdf',
+            ]);
+            $kasiReview = $document->documentReviews()->create([
+                'stage' => 'kasi_pemerintahan_review',
+                'status' => 'sesuai',
+                'reviewed_by' => $kasi->id,
+                'reviewed_at' => now(),
+            ]);
+
+            $this->actingAs($reviewer)
+                ->patchJson(route('workflow.document.status', $document->uuid), [
+                    'status' => 'tidak_sesuai',
+                ])
+                ->assertForbidden();
+
+            $this->assertDatabaseHas('document_reviews', [
+                'id' => $kasiReview->id,
+                'dokumen_persyaratan_id' => $document->id,
+                'stage' => 'kasi_pemerintahan_review',
+                'status' => 'sesuai',
+                'reviewed_by' => $kasi->id,
+            ]);
+            $this->assertEquals(
+                $kasiReview->reviewed_at,
+                DocumentReview::findOrFail($kasiReview->id)->reviewed_at
+            );
+            $this->assertDatabaseMissing('document_reviews', [
+                'dokumen_persyaratan_id' => $document->id,
+                'stage' => $case['stage'],
+            ]);
+            $this->assertDatabaseMissing('audit_logs', [
+                'dokumen_persyaratan_id' => $document->id,
+                'aksi' => 'dokumen_status_diubah',
+                'user_id' => $reviewer->id,
+            ]);
+        }
+    }
+
+    public function test_kasi_pemerintahan_can_update_document_status_and_record_audit(): void
+    {
+        $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Kasi Status']);
+        $kasi = User::factory()->create([
+            'role' => 'kasi_pemerintahan',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $layanan = Layanan::create([
+            'nama' => 'Layanan Kasi Status',
+            'aktif' => true,
+            'alur_tte' => 'lurah_saja',
+        ]);
+        $persyaratan = Persyaratan::create([
+            'layanan_id' => $layanan->id,
+            'nama' => 'Dokumen Kasi',
+            'wajib' => true,
+            'tipe_file' => 'pdf',
+            'maks_size' => 2048,
+        ]);
+        $permohonan = $this->createPermohonan(
+            $layanan,
+            $kelurahan,
+            'kasi_pemerintahan_review'
+        );
+        $document = DokumenPersyaratan::create([
+            'permohonan_id' => $permohonan->id,
+            'persyaratan_id' => $persyaratan->id,
+            'uuid' => (string) Str::uuid(),
+            'file_path' => 'dokumen/test/kasi-status.pdf',
+            'file_original_name' => 'kasi-status.pdf',
+        ]);
+
+        $this->actingAs($kasi)
+            ->patchJson(route('workflow.document.status', $document->uuid), [
+                'status' => 'sesuai',
+            ])
+            ->assertOk()
+            ->assertJson(['status' => 'sesuai']);
+
+        $this->assertDatabaseHas('document_reviews', [
+            'dokumen_persyaratan_id' => $document->id,
+            'stage' => 'kasi_pemerintahan_review',
+            'status' => 'sesuai',
+            'reviewed_by' => $kasi->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'permohonan_id' => $permohonan->id,
+            'dokumen_persyaratan_id' => $document->id,
+            'user_id' => $kasi->id,
+            'aksi' => 'dokumen_status_diubah',
+            'status_sebelum' => 'belum_dicek',
+            'status_sesudah' => 'sesuai',
+            'stage' => 'kasi_pemerintahan_review',
+        ]);
     }
 
     public function test_tte_workflow_shows_previous_stage_verification_summary_and_preview_link(): void

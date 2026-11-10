@@ -303,7 +303,7 @@
                     <div class="workflow-counter" id="active-counter">0 / 0</div>
                 </div>
 
-                @if($canAct && !$isTteStage)
+                @if($canAct && $permohonan->current_stage === 'kasi_pemerintahan_review')
                     <div class="workflow-decision" id="decision-actions">
                         <form data-decision-form data-status="sesuai" method="POST">
                             @csrf
@@ -317,8 +317,8 @@
                         </form>
                     </div>
                     <div class="workflow-disabled-note" id="decision-note">Pilih status berkas. Setelah disimpan, otomatis pindah ke dokumen berikutnya.</div>
-                @elseif($canAct && $isTteStage)
-                    <div class="workflow-disabled-note">Dokumen dapat dibuka untuk dilihat. Penandaan per dokumen dilakukan pada tahap verifikasi sebelumnya.</div>
+                @elseif($canAct)
+                    <div class="workflow-disabled-note">Dokumen dapat dibuka untuk dilihat. Pemeriksaan per dokumen dilakukan oleh Kasi Pemerintahan.</div>
                 @else
                     <div class="workflow-disabled-note">Tahap ini hanya dapat dilihat pada akun Anda.</div>
                 @endif

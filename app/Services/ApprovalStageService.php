@@ -149,14 +149,9 @@ class ApprovalStageService
             abort_unless($this->canAct($user, $locked), 403);
             $locked->load(['layanan.persyaratans', 'dokumenPersyaratans']);
             $stage = $locked->current_stage;
-            $requiresStageReview = !in_array(
-                $stage,
-                ['lurah_review', 'camat_review'],
-                true
-            );
             $this->assertRequiredDocumentsReady(
                 $locked,
-                requireReviewed: $requiresStageReview
+                requireReviewed: $stage === DocumentReview::STAGE_KASI_PEMERINTAHAN
             );
             if (in_array($stage, ['lurah_review', 'camat_review'], true)) {
                 $this->assertTtdWargaReady($locked);
@@ -287,6 +282,10 @@ class ApprovalStageService
 
     public function ensureStageReviews(Permohonan $permohonan, string $stage): void
     {
+        if ($stage !== DocumentReview::STAGE_KASI_PEMERINTAHAN) {
+            return;
+        }
+
         $permohonan->loadMissing('dokumenPersyaratans');
         $activeDocuments = $this->activeDocuments($permohonan->dokumenPersyaratans);
 
