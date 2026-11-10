@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\DocumentReview;
 use App\Models\DokumenPersyaratan;
 use App\Models\Kelurahan;
@@ -974,7 +975,7 @@ class WorkflowStageHardeningRegressionTest extends TestCase
         $persyaratan = Persyaratan::create([
             'layanan_id' => $layanan->id,
             'nama' => 'Surat Pernyataan',
-            'wajib' => true,
+            'wajib' => false,
             'butuh_ttd_warga' => true,
             'tipe_file' => 'pdf',
             'maks_size' => 2048,
@@ -1028,6 +1029,299 @@ class WorkflowStageHardeningRegressionTest extends TestCase
             ->patch($approveRoute)
             ->assertRedirect(route('workflow.index'));
         $this->assertSame('lurah_review', $permohonan->fresh()->current_stage);
+    }
+
+    public function test_lurah_and_camat_tte_require_citizen_signature_reviewed_sesuai_by_kasi(): void
+    {
+        foreach ([
+            [
+                'role' => 'lurah',
+                'stage' => 'lurah_review',
+                'alur_tte' => 'lurah_saja',
+                'kelurahan_id' => true,
+            ],
+            [
+                'role' => 'camat',
+                'stage' => 'camat_review',
+                'alur_tte' => 'lurah_dan_camat',
+                'kelurahan_id' => false,
+            ],
+        ] as $case) {
+            $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Gate ' . $case['role']]);
+            $reviewer = User::factory()->create([
+                'role' => $case['role'],
+                'kelurahan_id' => $case['kelurahan_id'] ? $kelurahan->id : null,
+                'is_active' => true,
+            ]);
+            $kasi = User::factory()->create([
+                'role' => 'kasi_pemerintahan',
+                'kelurahan_id' => $kelurahan->id,
+                'is_active' => true,
+            ]);
+
+            foreach (['missing', 'belum_dicek', 'tidak_sesuai', 'sesuai'] as $signatureState) {
+                $layanan = Layanan::create([
+                    'nama' => 'Layanan Gate ' . $case['role'] . ' ' . $signatureState,
+                    'aktif' => true,
+                    'alur_tte' => $case['alur_tte'],
+                ]);
+                $persyaratan = Persyaratan::create([
+                    'layanan_id' => $layanan->id,
+                    'nama' => 'Surat Pernyataan',
+                    'wajib' => false,
+                    'butuh_ttd_warga' => true,
+                    'tipe_file' => 'pdf',
+                    'maks_size' => 2048,
+                ]);
+                $permohonan = $this->createPermohonan(
+                    $layanan,
+                    $kelurahan,
+                    $case['stage']
+                );
+
+                if ($signatureState !== 'missing') {
+                    $document = DokumenPersyaratan::create([
+                        'permohonan_id' => $permohonan->id,
+                        'persyaratan_id' => $persyaratan->id,
+                        'uuid' => (string) Str::uuid(),
+                        'jenis' => 'ttd_warga',
+                        'file_path' => 'dokumen/test/' . $case['role'] . '-' . $signatureState . '.pdf',
+                        'file_original_name' => 'surat-pernyataan.pdf',
+                    ]);
+                    $document->documentReviews()->create([
+                        'stage' => 'kasi_pemerintahan_review',
+                        'status' => $signatureState,
+                        'reviewed_by' => $signatureState === 'belum_dicek' ? null : $kasi->id,
+                        'reviewed_at' => $signatureState === 'belum_dicek' ? null : now(),
+                    ]);
+                }
+
+                $response = $this->actingAs($reviewer)
+                    ->from(route('workflow.show', $permohonan))
+                    ->patch(route('workflow.approve', $permohonan));
+
+                if ($signatureState === 'sesuai') {
+                    $response->assertRedirect(route('workflow.index'))
+                        ->assertSessionHasNoErrors();
+                    $this->assertSame('fo_finalisasi', $permohonan->fresh()->current_stage);
+                    continue;
+                }
+
+                $response->assertRedirect(route('workflow.show', $permohonan))
+                    ->assertSessionHasErrors('dokumen');
+                $this->assertSame($case['stage'], $permohonan->fresh()->current_stage);
+                $this->assertSame('diajukan', $permohonan->fresh()->status);
+                $this->assertNull($permohonan->fresh()->nomor_surat);
+            }
+        }
+    }
+
+    public function test_tte_gate_requires_a_signature_document_for_each_active_signature_requirement(): void
+    {
+        $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Multi TTD']);
+        $lurah = User::factory()->create([
+            'role' => 'lurah',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $kasi = User::factory()->create([
+            'role' => 'kasi_pemerintahan',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $layanan = Layanan::create([
+            'nama' => 'Layanan Multi TTD',
+            'aktif' => true,
+            'alur_tte' => 'lurah_saja',
+        ]);
+        $signedRequirement = Persyaratan::create([
+            'layanan_id' => $layanan->id,
+            'nama' => 'Surat Pernyataan',
+            'wajib' => false,
+            'butuh_ttd_warga' => true,
+            'tipe_file' => 'pdf',
+            'maks_size' => 2048,
+        ]);
+        $missingRequirement = Persyaratan::create([
+            'layanan_id' => $layanan->id,
+            'nama' => 'Persetujuan Warga',
+            'wajib' => false,
+            'butuh_ttd_warga' => true,
+            'tipe_file' => 'pdf',
+            'maks_size' => 2048,
+        ]);
+        $permohonan = $this->createPermohonan($layanan, $kelurahan, 'lurah_review');
+        $document = DokumenPersyaratan::create([
+            'permohonan_id' => $permohonan->id,
+            'persyaratan_id' => $signedRequirement->id,
+            'uuid' => (string) Str::uuid(),
+            'jenis' => 'ttd_warga',
+            'file_path' => 'dokumen/test/multi-ttd.pdf',
+            'file_original_name' => 'surat-pernyataan.pdf',
+        ]);
+        $document->documentReviews()->create([
+            'stage' => 'kasi_pemerintahan_review',
+            'status' => 'sesuai',
+            'reviewed_by' => $kasi->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $this->actingAs($lurah)
+            ->from(route('workflow.show', $permohonan))
+            ->patch(route('workflow.approve', $permohonan))
+            ->assertRedirect(route('workflow.show', $permohonan))
+            ->assertSessionHasErrors([
+                'dokumen' => "Dokumen tanda tangan warga untuk {$missingRequirement->nama} belum diunggah.",
+            ]);
+
+        $this->assertSame('lurah_review', $permohonan->fresh()->current_stage);
+    }
+
+    public function test_tte_gate_does_not_accept_a_superseded_signature_document(): void
+    {
+        $kelurahan = Kelurahan::create(['nama' => 'Kelurahan TTD Diganti']);
+        $lurah = User::factory()->create([
+            'role' => 'lurah',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $kasi = User::factory()->create([
+            'role' => 'kasi_pemerintahan',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $layanan = Layanan::create([
+            'nama' => 'Layanan TTD Diganti',
+            'aktif' => true,
+            'alur_tte' => 'lurah_saja',
+        ]);
+        $persyaratan = Persyaratan::create([
+            'layanan_id' => $layanan->id,
+            'nama' => 'Surat Pernyataan',
+            'wajib' => false,
+            'butuh_ttd_warga' => true,
+            'tipe_file' => 'pdf',
+            'maks_size' => 2048,
+        ]);
+        $permohonan = $this->createPermohonan($layanan, $kelurahan, 'lurah_review');
+        $signedDocument = DokumenPersyaratan::create([
+            'permohonan_id' => $permohonan->id,
+            'persyaratan_id' => $persyaratan->id,
+            'uuid' => (string) Str::uuid(),
+            'jenis' => 'ttd_warga',
+            'file_path' => 'dokumen/test/ttd-lama.pdf',
+            'file_original_name' => 'ttd-lama.pdf',
+        ]);
+        $signedDocument->documentReviews()->create([
+            'stage' => 'kasi_pemerintahan_review',
+            'status' => 'sesuai',
+            'reviewed_by' => $kasi->id,
+            'reviewed_at' => now(),
+        ]);
+        DokumenPersyaratan::create([
+            'permohonan_id' => $permohonan->id,
+            'persyaratan_id' => $persyaratan->id,
+            'uuid' => (string) Str::uuid(),
+            'jenis' => 'awal',
+            'menggantikan_id' => $signedDocument->id,
+            'file_path' => 'dokumen/test/ttd-pengganti.pdf',
+            'file_original_name' => 'ttd-pengganti.pdf',
+        ]);
+
+        $this->actingAs($lurah)
+            ->from(route('workflow.show', $permohonan))
+            ->patch(route('workflow.approve', $permohonan))
+            ->assertRedirect(route('workflow.show', $permohonan))
+            ->assertSessionHasErrors([
+                'dokumen' => 'Dokumen tanda tangan warga untuk Surat Pernyataan belum diunggah.',
+            ]);
+        $this->assertSame('lurah_review', $permohonan->fresh()->current_stage);
+    }
+
+    public function test_tte_detail_disables_approval_and_explains_missing_citizen_signature(): void
+    {
+        [, $layanan, $kelurahan] = $this->createSignatureRequirement();
+        $lurah = User::factory()->create([
+            'role' => 'lurah',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $permohonan = $this->createPermohonan($layanan, $kelurahan, 'lurah_review');
+
+        $this->actingAs($lurah)
+            ->get(route('workflow.show', $permohonan))
+            ->assertOk()
+            ->assertSee('id="open-tte-modal-btn" disabled', false)
+            ->assertSee('Dokumen tanda tangan warga untuk Surat Pernyataan belum diunggah.');
+    }
+
+    public function test_no_tte_revision_resubmission_cannot_pass_kasi_without_signature_document(): void
+    {
+        $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Revisi TTD']);
+        $kasi = User::factory()->create([
+            'role' => 'kasi_pemerintahan',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $layanan = Layanan::create([
+            'nama' => 'Layanan Revisi Tanpa TTE',
+            'aktif' => true,
+            'alur_tte' => 'tanpa_tte',
+        ]);
+        $persyaratan = Persyaratan::create([
+            'layanan_id' => $layanan->id,
+            'nama' => 'Surat Pernyataan',
+            'wajib' => false,
+            'butuh_ttd_warga' => true,
+            'tipe_file' => 'pdf',
+            'maks_size' => 2048,
+        ]);
+        $permohonan = $this->createPermohonan(
+            $layanan,
+            $kelurahan,
+            'kasi_pemerintahan_review'
+        );
+        $revisionLog = AuditLog::create([
+            'permohonan_id' => $permohonan->id,
+            'user_id' => $kasi->id,
+            'aksi' => 'revisi_diminta',
+            'status_sebelum' => 'diajukan',
+            'status_sesudah' => 'revisi',
+            'catatan' => 'Perbaiki tanda tangan warga.',
+        ]);
+        $revisionLog->stage = 'kasi_pemerintahan_review';
+        $revisionLog->save();
+
+        $this->actingAs($kasi)
+            ->from(route('workflow.show', $permohonan))
+            ->patch(route('workflow.approve', $permohonan))
+            ->assertRedirect(route('workflow.show', $permohonan))
+            ->assertSessionHasErrors([
+                'dokumen' => 'Dokumen wajib Surat Pernyataan minimal 1 file; saat ini 0 file aktif.',
+            ]);
+        $this->assertSame('kasi_pemerintahan_review', $permohonan->fresh()->current_stage);
+        $this->assertSame('diajukan', $permohonan->fresh()->status);
+
+        $document = DokumenPersyaratan::create([
+            'permohonan_id' => $permohonan->id,
+            'persyaratan_id' => $persyaratan->id,
+            'uuid' => (string) Str::uuid(),
+            'jenis' => 'ttd_warga',
+            'file_path' => 'dokumen/test/revisi-ttd.pdf',
+            'file_original_name' => 'surat-pernyataan.pdf',
+        ]);
+        $document->documentReviews()->create([
+            'stage' => 'kasi_pemerintahan_review',
+            'status' => 'sesuai',
+            'reviewed_by' => $kasi->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $this->actingAs($kasi)
+            ->patch(route('workflow.approve', $permohonan))
+            ->assertRedirect(route('workflow.index'))
+            ->assertSessionHasNoErrors();
+        $this->assertSame('selesai', $permohonan->fresh()->current_stage);
     }
 
     private function createSignatureRequirement(): array

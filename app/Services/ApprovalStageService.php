@@ -158,6 +158,9 @@ class ApprovalStageService
                 $locked,
                 requireReviewed: $requiresStageReview
             );
+            if (in_array($stage, ['lurah_review', 'camat_review'], true)) {
+                $this->assertTtdWargaReady($locked);
+            }
 
             $trackingPrefix = match ($stage) {
                 'kasi_pemerintahan_review' => 'kasi_pemerintahan',
@@ -298,6 +301,38 @@ class ApprovalStageService
         }
     }
 
+    public function assertTtdWargaReady(Permohonan $permohonan): void
+    {
+        $permohonan->loadMissing([
+            'layanan.persyaratans',
+            'dokumenPersyaratans.documentReviews',
+        ]);
+        $activeDocuments = $this->activeDocuments($permohonan->dokumenPersyaratans);
+
+        foreach ($permohonan->layanan->ttdWargaPersyaratans() as $persyaratan) {
+            $signature = $activeDocuments->first(
+                fn (DokumenPersyaratan $document) =>
+                    (int) $document->persyaratan_id === (int) $persyaratan->id
+                    && $document->jenis === 'ttd_warga'
+            );
+
+            if (!$signature) {
+                throw ValidationException::withMessages([
+                    'dokumen' => "Dokumen tanda tangan warga untuk {$persyaratan->nama} belum diunggah.",
+                ]);
+            }
+
+            $kasiReview = $signature->documentReviews
+                ->firstWhere('stage', DocumentReview::STAGE_KASI_PEMERINTAHAN);
+
+            if ($kasiReview?->status !== DocumentReview::STATUS_SESUAI) {
+                throw ValidationException::withMessages([
+                    'dokumen' => "Dokumen tanda tangan warga untuk {$persyaratan->nama} belum dinyatakan sesuai oleh Kasi Pemerintahan.",
+                ]);
+            }
+        }
+    }
+
     /** Ambil hanya versi aktif; dokumen yang sudah digantikan tetap menjadi riwayat. */
     private function activeDocuments(Collection $documents): Collection
     {
@@ -322,7 +357,12 @@ class ApprovalStageService
             $permohonan->layanan->persyaratans
                 ->where('aktif', true) as $persyaratan
         ) {
-            if (!$persyaratan->wajib) {
+            $signatureRequiredAtStage = ($persyaratan->butuh_ttd_warga ?? false)
+                && in_array($permohonan->current_stage, [
+                    'fo_ttd_warga',
+                    'kasi_pemerintahan_review',
+                ], true);
+            if (!$persyaratan->wajib && !$signatureRequiredAtStage) {
                 continue;
             }
 
@@ -330,7 +370,9 @@ class ApprovalStageService
                 ->where('persyaratan_id', $persyaratan->id)
                 ->values();
 
-            $minimum = max(1, (int) ($persyaratan->jumlah_file ?? 1));
+            $minimum = $persyaratan->wajib
+                ? max(1, (int) ($persyaratan->jumlah_file ?? 1))
+                : 1;
             if ($documents->count() < $minimum) {
                 throw ValidationException::withMessages([
                     'dokumen' => "Dokumen wajib {$persyaratan->nama} minimal {$minimum} file; saat ini {$documents->count()} file aktif.",

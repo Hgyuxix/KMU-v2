@@ -280,6 +280,9 @@
     @if($errors->any())
         <div class="workflow-alert error">{{ $errors->first() }}</div>
     @endif
+    @if($canAct && in_array($permohonan->current_stage, ['lurah_review', 'camat_review'], true) && $tteBlockReason)
+        <div class="workflow-alert error" role="alert">{{ $tteBlockReason }}</div>
+    @endif
 
     @php
         $isTteStage = in_array($permohonan->current_stage, ['lurah_review', 'camat_review'], true);
@@ -707,7 +710,7 @@
                             @if(!$isTteStage)
                                 <button class="workflow-stage-action workflow-stage-approve" type="submit">{{ $approveButtonLabel }}</button>
                             @else
-                                <button class="workflow-stage-action workflow-stage-tte" type="button" id="open-tte-modal-btn">{{ $approveButtonLabel }}</button>
+                                <button class="workflow-stage-action workflow-stage-tte" type="button" id="open-tte-modal-btn" @disabled($tteBlockReason)>{{ $approveButtonLabel }}</button>
                             @endif
                         </form>
 

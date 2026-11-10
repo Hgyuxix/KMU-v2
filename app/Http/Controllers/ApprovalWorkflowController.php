@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class ApprovalWorkflowController extends Controller
@@ -64,6 +65,15 @@ class ApprovalWorkflowController extends Controller
             ->all();
 
         $canAct = $workflow->canAct($request->user(), $permohonan);
+        $tteBlockReason = null;
+        if ($canAct && in_array($permohonan->current_stage, ['lurah_review', 'camat_review'], true)) {
+            try {
+                $workflow->assertTtdWargaReady($permohonan);
+            } catch (ValidationException $exception) {
+                $tteBlockReason = $exception->errors()['dokumen'][0] ?? null;
+            }
+        }
+
         try {
             $nikPlain = $nikEncryptionService->decrypt($permohonan->nik);
         } catch (RuntimeException) {
@@ -120,6 +130,7 @@ class ApprovalWorkflowController extends Controller
         return view('workflow.show', compact(
             'permohonan',
             'canAct',
+            'tteBlockReason',
             'documentFilesAvailable',
             'nikPlain',
             'suratFields',
