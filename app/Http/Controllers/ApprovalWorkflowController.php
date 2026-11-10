@@ -194,6 +194,26 @@ class ApprovalWorkflowController extends Controller
             ->with('success', 'Permohonan dikembalikan kepada FO untuk revisi.');
     }
 
+    public function reject(
+        Request $request,
+        Permohonan $permohonan,
+        ApprovalStageService $workflow
+    ) {
+        $data = $request->validate([
+            'alasan_penolakan' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $workflow->tolak(
+            $request->user(),
+            $permohonan,
+            $data['alasan_penolakan']
+        );
+
+        return redirect()
+            ->route('workflow.index')
+            ->with('success', 'Permohonan ditolak secara final.');
+    }
+
     public function updateDocumentStatus(
         Request $request,
         string $uuid,

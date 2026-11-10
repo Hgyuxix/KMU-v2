@@ -720,6 +720,13 @@
                             <textarea name="catatan_revisi" maxlength="2000" required placeholder="Jelaskan bagian yang harus diperbaiki…">{{ old('catatan_revisi') }}</textarea>
                             <button class="workflow-stage-action workflow-stage-revision" type="submit">Kirim catatan revisi</button>
                         </form>
+
+                        <form class="workflow-stage-revision-form" method="POST" action="{{ route('workflow.reject', $permohonan) }}" onsubmit="return confirm('Tolak permohonan ini secara final? Permohonan tidak dapat diedit atau dikirim ulang.')">
+                            @csrf @method('PATCH')
+                            <div class="workflow-revision-title">Tolak permohonan secara final</div>
+                            <textarea name="alasan_penolakan" maxlength="2000" required placeholder="Jelaskan alasan penolakan…">{{ old('alasan_penolakan') }}</textarea>
+                            <button class="workflow-stage-action workflow-stage-revision" type="submit">Tolak Permohonan</button>
+                        </form>
                     </div>
                 </section>
 

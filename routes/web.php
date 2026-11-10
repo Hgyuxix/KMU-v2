@@ -69,6 +69,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('role:kelurahan,fo')->group(function () {
         Route::get('/kelurahan/pengajuan', [PermohonanController::class, 'index'])
             ->name('kelurahan.index');
+        Route::get('/kelurahan/pengajuan/{permohonan}/ditolak', [PermohonanController::class, 'showRejected'])
+            ->name('kelurahan.pengajuan.ditolak');
         Route::get('/kelurahan/pengajuan/{permohonan}/revisi',[PermohonanController::class, 'editRevisi']
             )->name('kelurahan.pengajuan.revisi');
         Route::patch('/kelurahan/pengajuan/{permohonan}/revisi',[PermohonanController::class, 'updateRevisi'])
@@ -123,6 +125,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             ->name('show');
         Route::patch('/permohonan/{permohonan}/approve', [ApprovalWorkflowController::class, 'approve'])
             ->name('approve');
+        Route::patch('/permohonan/{permohonan}/reject', [ApprovalWorkflowController::class, 'reject'])
+            ->name('reject');
         Route::patch('/permohonan/{permohonan}/revisi', [ApprovalWorkflowController::class, 'requestRevision'])
             ->name('revisi');
         Route::patch('/dokumen/{uuid}/status', [ApprovalWorkflowController::class, 'updateDocumentStatus'])

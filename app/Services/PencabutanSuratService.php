@@ -18,6 +18,12 @@ class PencabutanSuratService
      */
     public function ajukanPencabutan(PenerbitanSurat $penerbitan, User $user, string $alasan): PencabutanSurat
     {
+        abort_if(
+            $penerbitan->permohonan?->status === 'ditolak',
+            403,
+            'Permohonan yang ditolak tidak dapat diajukan pencabutan.'
+        );
+
         // Validasi: penerbitan harus status aktif.
         if (!$penerbitan->isAktif()) {
             throw ValidationException::withMessages([

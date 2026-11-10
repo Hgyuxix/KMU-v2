@@ -57,6 +57,13 @@
                 </ul>
             </div>
         @endif
+
+        @if($permohonan->status === 'ditolak')
+            <section class="dashboard-panel" style="margin-bottom:16px;border-color:#fecaca">
+                <h2 style="margin:0 0 8px;color:#991b1b">Permohonan Ditolak</h2>
+                <p style="margin:0">{{ $permohonan->alasan_penolakan }}</p>
+            </section>
+        @endif
     </div>
 
     <main class="split-reviewer-grid">

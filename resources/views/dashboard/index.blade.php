@@ -98,6 +98,9 @@
                         <option value="selesai" @selected(request('status') === 'selesai')>
                             Selesai
                         </option>
+                        <option value="ditolak" @selected(request('status') === 'ditolak')>
+                            Ditolak
+                        </option>
                     </select>
                 </div>
                 <div class="filter-actions">
@@ -144,6 +147,7 @@
                                         @case('revisi') ! @break
                                         @case('disetujui') ✓ @break
                                         @case('selesai') ✓ @break
+                                        @case('ditolak') × @break
                                     @endswitch
                                     {{ $permohonan->status === 'disetujui' ? 'Selesai' : ucfirst($permohonan->status) }}
                                 </span>

@@ -26,7 +26,7 @@ class DashboardController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'layanan_id' => ['nullable', 'integer', 'min:1'],
             'kelurahan_id' => ['nullable', 'integer', 'min:1'],
-            'status' => ['nullable', Rule::in(['diajukan', 'revisi', 'disetujui', 'selesai'])],
+            'status' => ['nullable', Rule::in(['diajukan', 'revisi', 'disetujui', 'selesai', 'ditolak'])],
         ]);
 
         $query = Permohonan::query()

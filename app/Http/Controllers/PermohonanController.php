@@ -64,6 +64,20 @@ class PermohonanController extends Controller
         );
     }
 
+    public function showRejected(Request $request, Permohonan $permohonan)
+    {
+        abort_unless(
+            $request->user()->role === 'fo'
+                && (int) $request->user()->kelurahan_id === (int) $permohonan->kelurahan_id,
+            403
+        );
+        abort_unless($permohonan->status === 'ditolak', 404);
+
+        $permohonan->load(['layanan', 'kelurahan']);
+
+        return view('kelurahan.pengajuan-ditolak', compact('permohonan'));
+    }
+
     public function create(Request $request, Layanan $layanan)
     {
         abort_if(!$layanan->aktif, 404);
@@ -274,6 +288,7 @@ class PermohonanController extends Controller
         abort_unless(
             $request->user()->role === 'fo' &&
             (int) $request->user()->kelurahan_id === (int) $permohonan->kelurahan_id &&
+            $permohonan->status !== 'ditolak' &&
             $permohonan->status === 'diajukan' &&
             $permohonan->current_stage === 'fo_finalisasi',
             403
@@ -322,6 +337,7 @@ class PermohonanController extends Controller
                 abort_unless(
                     $request->user()->role === 'fo' &&
                     (int) $request->user()->kelurahan_id === (int) $locked->kelurahan_id &&
+                    $locked->status !== 'ditolak' &&
                     $locked->status === 'diajukan' &&
                     $locked->current_stage === 'fo_finalisasi',
                     403
@@ -381,6 +397,8 @@ class PermohonanController extends Controller
         SuratGenerator $suratGenerator,
         ApprovalStageService $workflow
     ) {
+        abort_if($permohonan->status === 'ditolak', 403);
+
         $user = $request->user();
         $workflowReviewer = in_array($user->role, [
             'kasi_pemerintahan',
@@ -466,6 +484,7 @@ class PermohonanController extends Controller
                     === (int) $user->kelurahan_id,
             403
         );
+        abort_if($permohonan->status === 'ditolak', 403);
 
         $isFoDraft = $user->role === 'fo'
             && $permohonan->status === 'diajukan'
@@ -568,6 +587,7 @@ class PermohonanController extends Controller
         abort_unless(
             $request->user()->role === 'fo' &&
             $request->user()->kelurahan_id === $permohonan->kelurahan_id &&
+            $permohonan->status !== 'ditolak' &&
             $permohonan->current_stage === 'fo_input' &&
             $persyaratan->layanan_id === $permohonan->layanan_id &&
             $persyaratan->butuh_ttd_warga,

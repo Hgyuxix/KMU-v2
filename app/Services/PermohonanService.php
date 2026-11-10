@@ -111,6 +111,7 @@ class PermohonanService
         ApprovalStageService $approvalStageService
         ): void {
         $user = $request->user();
+        abort_if($permohonan->status === 'ditolak', 403);
 
         $isFoDraft = $user->role === 'fo'
             && (int) $user->kelurahan_id
@@ -218,6 +219,7 @@ class PermohonanService
                 $locked = Permohonan::query()
                     ->lockForUpdate()
                     ->findOrFail($permohonan->id);
+                abort_if($locked->status === 'ditolak', 403);
 
                 if ($isFoDraft) {
                     $user = $request->user();

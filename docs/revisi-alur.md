@@ -129,16 +129,13 @@ Angka di atas berasal dari `SELECT current_stage, status, COUNT(*) FROM permohon
 3. Jangan membuat baris review baru pada tahap non-Kasi setelah perubahan berlaku. Batasi endpoint update review ke role/tahap Kasi, bukan hanya menyembunyikan tombol.
 4. Jangan menghapus riwayat `document_reviews` lama. Baris tahap non-Kasi yang sudah ada dipertahankan sebagai histori legacy; jangan mengartikannya sebagai checklist wajib bagi alur baru.
 
-## 4. Penolakan (keputusan belum ditetapkan)
+## 4. Penolakan final
 
-Penolakan tidak sama dengan `catatan_revisi`: revisi meminta perbaikan dengan tujuan melanjutkan permohonan yang sama; penolakan dapat berarti proses berakhir dan tidak ada hak memperbaiki/mengirim ulang permohonan tersebut. Saat ini `requestRevision` dapat dipakai pada tahap aktif, memulangkan ke FO, dan mereset nomor. Belum ditemukan workflow action untuk `alasan_penolakan`, meskipun kolomnya tersedia.
+`Tolak` adalah keputusan final, terpisah dari `catatan_revisi`. Penolakan mengubah status menjadi `ditolak`, mempertahankan `current_stage=selesai`, dan menyimpan alasan wajib di `alasan_penolakan` tanpa mengubah `catatan_revisi`. Hanya reviewer yang dapat bertindak pada tahap aktif menurut aturan `canAct` yang berhak menolak, dengan pembatasan kelurahan yang sama.
 
-| Opsi | Perilaku/status yang diusulkan | Audit dan hak akses | Konsekuensi |
-|---|---|---|---|
-| **A. Penolakan final** | Status terminal baru `ditolak`; alasan disimpan di `alasan_penolakan`; tetapkan `current_stage` terminal (butuh keputusan apakah menambah tahap `ditolak` atau mempertahankan tahap penolakan sebagai asal). | Audit action khusus `permohonan_ditolak`, status sebelum → `ditolak`, alasan dan tahap penolak dicatat. Hanya reviewer yang berwenang pada tahap aktif yang dapat menolak. FO dapat membaca hasil, tidak mengedit/mengirim ulang permohonan yang sama. | Jelas final dan berbeda dari revisi. Perlu status/filter/label/dashboard dan keputusan bagaimana tahap terminal di enum. Tidak membuat nomor/penerbitan untuk permohonan yang ditolak sebelum terbit. |
-| **B. Kembalikan ke FO** | Status `revisi`, `current_stage=fo_input`; FO boleh mengoreksi dan submit ulang. Simpan alasan penolakan terpisah atau gunakan catatan revisi. | Audit action dapat dibedakan (`penolakan_dikembalikan`) dengan tahap reviewer dan alasan. Reviewer aktif dapat menjalankan aksi; FO memperoleh hak edit sesuai alur revisi. | Secara perilaku hampir sama dengan `catatan_revisi`. Jika tidak ada aturan perbaikan yang berbeda, aksi baru berisiko menduplikasi istilah/semantik yang sudah ada. Perlu aturan apakah retry dibatasi dan apakah nomor/arsip lama dibatalkan. |
+Penolakan hanya tersedia selama `nomor_surat` kosong dan belum ada baris penerbitan untuk permohonan tersebut. Setelah bernomor atau diterbitkan, perubahan dilakukan melalui jalur pencabutan. Penolakan tidak membuat nomor, penerbitan, atau QR dan tidak mengisi penanda selesai (`selesai_oleh`/`selesai_at`). FO dapat melihat status dan alasan, tetapi tidak dapat mengedit atau mengirim ulang permohonan yang sama.
 
-Mohon putuskan apakah “tolak” final, kembali ke FO, atau kombinasi dengan kriteria terpisah; juga role mana yang berhak menolak dan apakah permohonan yang telah bernomor boleh ditolak.
+Audit mencatat aksi `permohonan_ditolak`, status sebelum/sesudah, tahap reviewer yang menolak, pengguna, waktu, dan alasan pada `catatan`. Status `ditolak` tidak termasuk preview/cetak surat, arsip, finalisasi, atau hitungan selesai. Kolom `status` adalah string tanpa CHECK pada SQLite, sehingga tidak diperlukan migrasi untuk nilai baru ini.
 
 ## 5. Permohonan berjalan dengan review non-Kasi pending
 

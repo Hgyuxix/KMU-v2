@@ -112,8 +112,14 @@ class PermohonanObserver
     {
         $stageChanged = $permohonan->wasChanged('current_stage');
         $statusChanged = $permohonan->wasChanged('status');
+        $isRejection = $statusChanged && $permohonan->status === 'ditolak';
 
         if (!$stageChanged && !$statusChanged) {
+            return;
+        }
+
+        if ($isRejection) {
+            // The workflow service records the reviewer, stage, and reason atomically.
             return;
         }
 

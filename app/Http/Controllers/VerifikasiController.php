@@ -18,7 +18,7 @@ class VerifikasiController extends Controller
                 'digantikan_oleh_id',
             ])
             ->with([
-                'permohonan:id,layanan_id',
+                'permohonan:id,layanan_id,status',
                 'permohonan.layanan:id,nama',
                 'digantikanOleh:id,nomor_surat,verification_token',
             ])
@@ -27,6 +27,10 @@ class VerifikasiController extends Controller
             ->first();
 
         if (!$penerbitan) {
+            return $this->unavailable();
+        }
+
+        if ($penerbitan->permohonan?->status === 'ditolak') {
             return $this->unavailable();
         }
 

@@ -253,6 +253,55 @@ class ApprovalStageService
         });
     }
 
+    public function tolak(User $user, Permohonan $permohonan, string $alasan): void
+    {
+        abort_unless($this->canAct($user, $permohonan), 403);
+
+        $alasan = trim($alasan);
+
+        if ($alasan === '') {
+            throw ValidationException::withMessages([
+                'alasan_penolakan' => 'Alasan penolakan wajib diisi.',
+            ]);
+        }
+
+        DB::transaction(function () use ($user, $permohonan, $alasan): void {
+            $locked = Permohonan::query()->lockForUpdate()->findOrFail($permohonan->id);
+            abort_unless($this->canAct($user, $locked), 403);
+
+            if (filled($locked->nomor_surat)) {
+                throw ValidationException::withMessages([
+                    'alasan_penolakan' => 'Permohonan yang sudah bernomor tidak dapat ditolak; gunakan jalur pencabutan.',
+                ]);
+            }
+
+            if ($locked->penerbitanSurats()->exists()) {
+                throw ValidationException::withMessages([
+                    'alasan_penolakan' => 'Permohonan yang sudah memiliki penerbitan tidak dapat ditolak; gunakan jalur pencabutan.',
+                ]);
+            }
+
+            $statusBefore = $locked->status;
+            $rejectingStage = $locked->current_stage;
+            $locked->forceFill([
+                'status' => 'ditolak',
+                'current_stage' => 'selesai',
+                'alasan_penolakan' => $alasan,
+                'verifikasi_token' => null,
+            ])->save();
+
+            $auditLog = new AuditLog();
+            $auditLog->permohonan_id = $locked->id;
+            $auditLog->user_id = $user->id;
+            $auditLog->aksi = 'permohonan_ditolak';
+            $auditLog->status_sebelum = $statusBefore;
+            $auditLog->status_sesudah = 'ditolak';
+            $auditLog->stage = $rejectingStage;
+            $auditLog->catatan = $alasan;
+            $auditLog->save();
+        });
+    }
+
     public function canComplete(User $user, Permohonan $permohonan): bool
     {
         return $user->role === 'fo'

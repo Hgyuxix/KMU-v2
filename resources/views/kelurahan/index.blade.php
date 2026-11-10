@@ -76,6 +76,7 @@
                             <option value="disetujui" @selected(request('status') === 'disetujui')>Selesai</option>
                             <option value="revisi" @selected(request('status') === 'revisi')>Revisi</option>
                             <option value="selesai" @selected(request('status') === 'selesai')>Selesai</option>
+                            <option value="ditolak" @selected(request('status') === 'ditolak')>Ditolak</option>
                         </select>
                 </div>
                 <div class="filter-actions">
@@ -116,9 +117,15 @@
                                             @case('revisi') ! @break
                                             @case('disetujui') ✓ @break
                                             @case('selesai') ✓ @break
+                                            @case('ditolak') × @break
                                         @endswitch
                                         {{ $permohonan->status === 'disetujui' ? 'Selesai' : ucfirst($permohonan->status) }}
                                     </span>
+                                    @if($permohonan->status === 'ditolak' && $permohonan->alasan_penolakan)
+                                        <div class="revision-note">
+                                            Alasan penolakan: {{ $permohonan->alasan_penolakan }}
+                                        </div>
+                                    @endif
                                     @if($permohonan->status === 'revisi' && $permohonan->catatan_revisi)
                                         <div class="revision-note">
                                             {{ $permohonan->catatan_revisi }}
@@ -127,7 +134,14 @@
                                 </td>
                                 <td>{{ $permohonan->created_at->format('d/m/Y H:i') }}</td>
                                 <td>
-                                    @if($permohonan->current_stage === 'fo_input' && auth()->user()->role === 'fo')
+                                    @if($permohonan->status === 'ditolak' && auth()->user()->role === 'fo')
+                                        <a
+                                            class="table-link"
+                                            href="{{ route('kelurahan.pengajuan.ditolak', $permohonan) }}"
+                                        >
+                                            Lihat alasan →
+                                        </a>
+                                    @elseif($permohonan->current_stage === 'fo_input' && auth()->user()->role === 'fo')
                                         <a class="table-link" href="{{ route('kelurahan.pengajuan.revisi', $permohonan) }}">Lengkapi draf →</a>
                                     @elseif($permohonan->current_stage === 'fo_ttd_warga' && auth()->user()->role === 'fo')
                                         <a class="table-link" href="{{ route('kelurahan.pengajuan.ttd-warga', $permohonan) }}">Unggah TTD Warga →</a>

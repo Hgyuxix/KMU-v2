@@ -13,6 +13,7 @@ class AuditLog extends Model
         'dokumen_persyaratan_id',
         'user_id',
         'aksi',
+        'stage',
         'status_sebelum',
         'status_sesudah',
         'catatan',
