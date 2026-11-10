@@ -440,9 +440,19 @@ class PermohonanController extends Controller
                 ->generate($permohonan);
         }
 
+        $penerbitanBeromor = $permohonan->penerbitanSurats()
+            ->whereNotNull('nomor_surat')
+            ->where('nomor_surat', '<>', '')
+            ->whereNotNull('verification_token')
+            ->latest('id')
+            ->first();
+        $verificationUrl = $penerbitanBeromor
+            ? route('verifikasi.show', $penerbitanBeromor->verification_token)
+            : null;
+
         return view(
             'permohonan.preview',
-            compact('permohonan', 'surat')
+            compact('permohonan', 'surat', 'verificationUrl')
         );
     }
 

@@ -290,16 +290,28 @@ class VerifikasiTokenTest extends TestCase
     {
         $permohonan = $this->permohonan();
         $permohonan->update(['nomor_surat' => '470/0012/KMU/2026']);
+        $penerbitan = $permohonan->fresh()->penerbitanSurats()->firstOrFail();
 
         $response = $this->get(route('verifikasi.show', $permohonan->fresh()->verifikasi_token))
             ->assertOk()
             ->assertSee('470/0012/KMU/2026')
             ->assertSee('Layanan Verifikasi Token')
-            ->assertSee('Warga Ringkasan')
-            ->assertSee('Kelurahan Token')
-            ->assertSee('Surat Ini Sah')
-            ->assertDontSee('NIK-RAHASIA-FIXTURE')
-            ->assertDontSee('ALAMAT-RAHASIA-FIXTURE');
+            ->assertSee('Tanggal Terbit')
+            ->assertSee($penerbitan->tanggal_terbit->locale('id')->translatedFormat('d F Y'))
+            ->assertSee('Instansi')
+            ->assertSee('Kecamatan Magelang Utara')
+            ->assertSee('Status Hukum')
+            ->assertSee('aktif')
+            ->assertSee('Sah');
+
+        foreach ([
+            'Warga Ringkasan',
+            'NIK-RAHASIA-FIXTURE',
+            'ALAMAT-RAHASIA-FIXTURE',
+            'Kelurahan Token',
+        ] as $privateValue) {
+            $response->assertDontSee($privateValue);
+        }
 
         $response->assertSee('<meta name="robots" content="noindex,nofollow">', false)
             ->assertHeader('Referrer-Policy', 'no-referrer');
@@ -316,9 +328,18 @@ class VerifikasiTokenTest extends TestCase
             'nomor_surat' => '470/0019/KMU/2026',
             'status' => 'disetujui',
         ]);
-        $this->get(route('verifikasi.show', $approved->verifikasi_token))
+        $approvedPenerbitan = $approved->fresh()->penerbitanSurats()->firstOrFail();
+        $approvedResponse = $this->get(route('verifikasi.show', $approved->verifikasi_token))
             ->assertOk()
-            ->assertSee('Surat Ini Sah');
+            ->assertSee('470/0019/KMU/2026')
+            ->assertSee('Layanan Verifikasi Token')
+            ->assertSee('Tanggal Terbit')
+            ->assertSee($approvedPenerbitan->tanggal_terbit->locale('id')->translatedFormat('d F Y'))
+            ->assertSee('Instansi')
+            ->assertSee('Kecamatan Magelang Utara')
+            ->assertSee('Status Hukum')
+            ->assertSee('aktif')
+            ->assertSee('Sah');
 
         $finalization = $this->permohonan();
         $finalization->update([
@@ -326,23 +347,36 @@ class VerifikasiTokenTest extends TestCase
             'status' => 'diajukan',
             'current_stage' => 'fo_finalisasi',
         ]);
-        $this->get(route('verifikasi.show', $finalization->verifikasi_token))
+        $finalizationPenerbitan = $finalization->fresh()->penerbitanSurats()->firstOrFail();
+        $finalizationResponse = $this->get(route('verifikasi.show', $finalization->verifikasi_token))
             ->assertOk()
-            ->assertSee('Menunggu penyerahan/arsip')
-            ->assertSee('470/0020/KMU/2026');
+            ->assertSee('470/0020/KMU/2026')
+            ->assertSee('Layanan Verifikasi Token')
+            ->assertSee('Tanggal Terbit')
+            ->assertSee($finalizationPenerbitan->tanggal_terbit->locale('id')->translatedFormat('d F Y'))
+            ->assertSee('Instansi')
+            ->assertSee('Kecamatan Magelang Utara')
+            ->assertSee('Status Hukum')
+            ->assertSee('aktif')
+            ->assertSee('Sah');
+
+        foreach ([$approvedResponse, $finalizationResponse] as $response) {
+            foreach ([
+                'Warga Ringkasan',
+                'NIK-RAHASIA-FIXTURE',
+                'ALAMAT-RAHASIA-FIXTURE',
+                'Kelurahan Token',
+            ] as $privateValue) {
+                $response->assertDontSee($privateValue);
+            }
+        }
     }
 
-    public function test_unknown_malformed_revoked_and_legacy_number_urls_return_identical_404(): void
+    public function test_unknown_malformed_and_legacy_number_urls_return_identical_404(): void
     {
-        $permohonan = $this->permohonan();
-        $permohonan->update(['nomor_surat' => '470/0013/KMU/2026']);
-        $revokedToken = $permohonan->fresh()->verifikasi_token;
-        $permohonan->update(['nomor_surat' => null]);
-
         $urls = [
             '/verifikasi/AAAAAAAAAAAAAAAAAAAAAAAA',
             '/verifikasi/short-token',
-            '/verifikasi/' . $revokedToken,
             '/verifikasi/470/0013/KMU/2026',
         ];
         $responses = [];
@@ -365,6 +399,44 @@ class VerifikasiTokenTest extends TestCase
         );
     }
 
+    public function test_suspended_revoked_and_replaced_issuance_tokens_remain_verifiable(): void
+    {
+        $statusLabels = [
+            'suspend' => 'Dalam Peninjauan',
+            'dicabut' => 'Dicabut',
+            'digantikan' => 'Digantikan',
+        ];
+
+        foreach ($statusLabels as $status => $label) {
+            $permohonan = $this->permohonan();
+            $replacement = $status === 'digantikan'
+                ? PenerbitanSurat::create([
+                    'permohonan_id' => $permohonan->id,
+                    'nomor_surat' => '470/0099/KMU/2026',
+                    'verification_token' => Str::random(24),
+                    'status' => 'aktif',
+                    'is_tte' => false,
+                ])
+                : null;
+
+            $penerbitan = PenerbitanSurat::create([
+                'permohonan_id' => $permohonan->id,
+                'nomor_surat' => '470/0013/KMU/2026',
+                'verification_token' => Str::random(24),
+                'status' => $status,
+                'digantikan_oleh_id' => $replacement?->id,
+                'tanggal_terbit' => now()->toDateString(),
+                'is_tte' => false,
+            ]);
+
+            $this->get(route('verifikasi.show', $penerbitan->verification_token))
+                ->assertOk()
+                ->assertSee($label)
+                ->assertSee($status)
+                ->assertSee('470/0013/KMU/2026');
+        }
+    }
+
     public function test_verification_route_is_rate_limited_per_ip(): void
     {
         $permohonan = $this->permohonan();
@@ -379,25 +451,36 @@ class VerifikasiTokenTest extends TestCase
         $this->get($url)->assertTooManyRequests();
     }
 
-    public function test_preview_qr_uses_token_and_never_uses_the_surat_number_as_url(): void
+    public function test_preview_qr_requires_a_numbered_issuance_and_uses_its_token(): void
     {
         config(['app.nik_encryption_key' => base64_encode(str_repeat('k', 32))]);
         $permohonan = $this->permohonan();
         $permohonan->load('layanan.templateSurat');
+        $permohonan->update([
+            'nik' => app(\App\Services\NikEncryptionService::class)
+                ->encrypt('3371010101800001'),
+        ]);
+        $user = \App\Models\User::factory()->create([
+            'role' => 'fo',
+            'kelurahan_id' => $permohonan->kelurahan_id,
+            'is_active' => true,
+        ]);
+
+        $draftPreview = $this->actingAs($user)
+            ->get(route('permohonan.preview', $permohonan))
+            ->assertOk();
+        $this->assertStringNotContainsString('tte-qr-lurah', $draftPreview->getContent());
+
         $permohonan->update([
             'nomor_surat' => '470/0015/KMU/2026',
             'nik' => app(\App\Services\NikEncryptionService::class)
                 ->encrypt('3371010101800001'),
         ]);
         $permohonan->refresh();
+        $issuedToken = $permohonan->penerbitanSurats()->firstOrFail()->verification_token;
 
-        $response = $this->actingAs(
-            \App\Models\User::factory()->create([
-                'role' => 'fo',
-                'kelurahan_id' => $permohonan->kelurahan_id,
-                'is_active' => true,
-            ])
-        )->get(route('permohonan.preview', $permohonan))
+        $response = $this->actingAs($user)
+            ->get(route('permohonan.preview', $permohonan))
             ->assertOk();
 
         $qrScript = $response->getContent();
@@ -405,16 +488,29 @@ class VerifikasiTokenTest extends TestCase
         $verificationUrl = json_decode($matches[1] ?? '', true);
         $this->assertIsString($verificationUrl);
         $this->assertSame(
-            '/verifikasi/' . $permohonan->verifikasi_token,
+            '/verifikasi/' . $issuedToken,
             parse_url($verificationUrl, PHP_URL_PATH)
         );
         $this->assertStringNotContainsString($permohonan->nomor_surat, $verificationUrl);
 
         $permohonan->update(['nomor_surat' => null]);
-        $emptyPreview = $this->actingAs(\App\Models\User::query()->where('role', 'fo')->first())
+        $numberlessApplicationWithIssuedLetter = $this->actingAs($user)
             ->get(route('permohonan.preview', $permohonan))
             ->assertOk();
-        $this->assertStringNotContainsString('tte-qr-lurah', $emptyPreview->getContent());
+        $this->assertStringContainsString(
+            'tte-qr-lurah',
+            $numberlessApplicationWithIssuedLetter->getContent()
+        );
+        preg_match(
+            '/const verificationUrl = (.+);/',
+            $numberlessApplicationWithIssuedLetter->getContent(),
+            $emptyPreviewMatches
+        );
+        $emptyPreviewUrl = json_decode($emptyPreviewMatches[1] ?? '', true);
+        $this->assertSame(
+            '/verifikasi/' . $issuedToken,
+            parse_url($emptyPreviewUrl, PHP_URL_PATH)
+        );
     }
 
     public function test_backfill_migration_assigns_unique_tokens_only_to_numbered_rows(): void

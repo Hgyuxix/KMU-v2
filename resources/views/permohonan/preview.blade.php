@@ -182,10 +182,6 @@
             'CAMAT MAGELANG UTARA'
         );
 
-        $verificationUrl = filled($permohonan->verifikasi_token)
-            ? route('verifikasi.show', $permohonan->verifikasi_token)
-            : null;
-
         $formData = $permohonan->data_surat ?? [];
 
         if (is_string($formData)) {

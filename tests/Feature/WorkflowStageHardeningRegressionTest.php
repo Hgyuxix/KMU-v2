@@ -733,7 +733,7 @@ class WorkflowStageHardeningRegressionTest extends TestCase
         $otherRequest->assertForbidden();
     }
 
-    public function test_verification_finds_finalization_number_and_shows_waiting_summary_without_nik(): void
+    public function test_verification_shows_only_permitted_finalization_summary(): void
     {
         $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Verifikasi']);
         $layanan = Layanan::create([
@@ -750,17 +750,26 @@ class WorkflowStageHardeningRegressionTest extends TestCase
             'nomor_surat' => '470/0022/KMU/2026',
             'nik' => app(NikEncryptionService::class)->encrypt('3371010101800001'),
             'lurah_at' => Carbon::parse('2026-03-12 10:30:00'),
+            'data_surat' => ['alamat' => 'Alamat Pribadi Verifikasi'],
         ]);
 
         $this->assertNotEmpty($permohonan->verifikasi_token);
+        $penerbitan = $permohonan->fresh()->penerbitanSurats()->firstOrFail();
         $this->get(route('verifikasi.show', $permohonan->verifikasi_token))
             ->assertOk()
-            ->assertSee('Menunggu penyerahan/arsip')
             ->assertSee('470/0022/KMU/2026')
             ->assertSee('Layanan Verifikasi')
-            ->assertSee('Warga Uji')
-            ->assertSee('12 Maret 2026')
-            ->assertDontSee('3371010101800001');
+            ->assertSee('Tanggal Terbit')
+            ->assertSee($penerbitan->tanggal_terbit->locale('id')->translatedFormat('d F Y'))
+            ->assertSee('Instansi')
+            ->assertSee('Kecamatan Magelang Utara')
+            ->assertSee('Status Hukum')
+            ->assertSee('aktif')
+            ->assertSee('Sah')
+            ->assertDontSee('Warga Uji')
+            ->assertDontSee('3371010101800001')
+            ->assertDontSee('Alamat Pribadi Verifikasi')
+            ->assertDontSee('Kelurahan Verifikasi');
     }
 
     public function test_revision_clears_a_number_that_was_already_issued(): void

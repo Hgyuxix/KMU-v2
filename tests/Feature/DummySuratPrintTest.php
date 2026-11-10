@@ -118,6 +118,7 @@ class DummySuratPrintTest extends TestCase
                 $html = view('permohonan.preview', [
                     'permohonan' => $p->fresh(['layanan.templateSurat', 'kelurahan']),
                     'surat'      => $surat,
+                    'verificationUrl' => null,
                 ])->render();
 
                 $name = sprintf('layanan-%02d-%s.html', $layanan->id, $alur);
