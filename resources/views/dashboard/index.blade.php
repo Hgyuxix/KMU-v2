@@ -151,6 +151,7 @@
                                     @endswitch
                                     {{ $permohonan->status === 'disetujui' ? 'Selesai' : ucfirst($permohonan->status) }}
                                 </span>
+                                <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact />
                             </td>
                             <td>{{ $permohonan->created_at?->format('d/m/Y H:i') ?? '—' }}</td>
                             <td>

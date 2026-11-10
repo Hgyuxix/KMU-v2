@@ -9,6 +9,7 @@ use App\Models\Permohonan;
 use App\Models\User;
 use App\Services\ApprovalStageService;
 use App\Services\NikEncryptionService;
+use App\Services\PermohonanTimeline;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -18,21 +19,30 @@ use RuntimeException;
 
 class ApprovalWorkflowController extends Controller
 {
-    public function index(Request $request, ApprovalStageService $workflow)
+    public function index(
+        Request $request,
+        ApprovalStageService $workflow,
+        PermohonanTimeline $timeline
+    )
     {
         $user = $request->user();
-        $permohonans = $workflow->pendingFor($user);
+        $showHandled = $request->query('filter') === 'handled';
+        $permohonans = $showHandled
+            ? $workflow->handledBy($user)
+            : $workflow->pendingFor($user);
+        $timeline->attachTo($permohonans);
         $monitoring = null;
 
         if ($user->role === 'lurah') {
             $monitoring = Permohonan::query()
-                ->with(['layanan', 'kelurahan'])
+                ->with(array_merge(PermohonanTimeline::eagerLoads(), ['kelurahan']))
                 ->where('kelurahan_id', $user->kelurahan_id)
                 ->where('status', 'selesai')
                 ->whereHas('layanan', fn ($query) => $query->where('alur_tte', 'tanpa_tte'))
                 ->latest()
                 ->limit(20)
                 ->get();
+            $timeline->attachTo($monitoring);
         }
 
         return view('workflow.index', compact('permohonans', 'monitoring'));
@@ -42,18 +52,18 @@ class ApprovalWorkflowController extends Controller
         Request $request,
         Permohonan $permohonan,
         ApprovalStageService $workflow,
-        NikEncryptionService $nikEncryptionService
+        NikEncryptionService $nikEncryptionService,
+        PermohonanTimeline $timeline
     ) {
         // Authorize before loading the rest of the document and audit history.
         abort_unless($workflow->canView($request->user(), $permohonan), 403);
 
-        $permohonan->load([
-            'layanan',
+        $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), [
             'kelurahan',
             'dokumenPersyaratans.persyaratan',
             'dokumenPersyaratans.documentReviews.reviewer',
-            'auditLogs.user',
-        ]);
+        ]));
+        $timeline->attachTo([$permohonan]);
 
         $disk = Storage::disk('local');
         $documentFilesAvailable = $permohonan->dokumenPersyaratans

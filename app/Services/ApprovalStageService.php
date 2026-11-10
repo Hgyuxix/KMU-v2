@@ -22,13 +22,21 @@ class ApprovalStageService
         'camat' => 'camat_review',
     ];
 
+    private const ROLE_APPROVER = [
+        'kasi_pemerintahan' => 'kasi_pemerintahan_oleh',
+        'lurah' => 'lurah_oleh',
+        'kasi_umum' => 'kasi_umum_oleh',
+        'sekcam' => 'sekcam_oleh',
+        'camat' => 'camat_oleh',
+    ];
+
     public function pendingFor(User $user)
     {
         $stage = self::ROLE_STAGE[$user->role] ?? null;
         abort_unless($stage !== null, 403);
 
         $query = Permohonan::query()
-            ->with(['layanan', 'kelurahan'])
+            ->with(array_merge(PermohonanTimeline::eagerLoads(), ['kelurahan']))
             ->where('status', 'diajukan')
             ->where('current_stage', $stage);
 
@@ -37,6 +45,24 @@ class ApprovalStageService
             $query->where('kelurahan_id', $user->kelurahan_id);
         } elseif (in_array($user->role, ['kasi_pemerintahan', 'lurah'], true)) {
             // Jabatan kelurahan wajib memiliki scope kelurahan.
+            abort(403, 'Akun reviewer kelurahan belum memiliki cakupan kelurahan.');
+        }
+
+        return $query->latest()->paginate(15);
+    }
+
+    public function handledBy(User $user)
+    {
+        $approverColumn = self::ROLE_APPROVER[$user->role] ?? null;
+        abort_unless($approverColumn !== null, 403);
+
+        $query = Permohonan::query()
+            ->with(array_merge(PermohonanTimeline::eagerLoads(), ['kelurahan']))
+            ->where($approverColumn, $user->id);
+
+        if ($user->kelurahan_id !== null) {
+            $query->where('kelurahan_id', $user->kelurahan_id);
+        } elseif (in_array($user->role, ['kasi_pemerintahan', 'lurah'], true)) {
             abort(403, 'Akun reviewer kelurahan belum memiliki cakupan kelurahan.');
         }
 

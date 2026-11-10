@@ -53,6 +53,7 @@
             @endif
         </p>
     </div>
+    <x-status-tracker :steps="$permohonan->status_timeline ?? []" />
 
     {{-- CATATAN KECAMATAN --}}
     @unless($isFoDraft)

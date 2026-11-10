@@ -283,6 +283,7 @@
     @if($canAct && in_array($permohonan->current_stage, ['lurah_review', 'camat_review'], true) && $tteBlockReason)
         <div class="workflow-alert error" role="alert">{{ $tteBlockReason }}</div>
     @endif
+    <x-status-tracker :steps="$permohonan->status_timeline ?? []" />
 
     @php
         $isTteStage = in_array($permohonan->current_stage, ['lurah_review', 'camat_review'], true);

@@ -78,7 +78,37 @@ class Permohonan extends Model
         return $this->belongsTo(User::class, 'selesai_oleh');
     }
 
+    public function kasiPemerintahanApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'kasi_pemerintahan_oleh');
+    }
+
+    public function lurahApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'lurah_oleh');
+    }
+
+    public function kasiUmumApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'kasi_umum_oleh');
+    }
+
+    public function sekcamApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sekcam_oleh');
+    }
+
+    public function camatApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'camat_oleh');
+    }
+
     public function dokumenPersyaratans(): HasMany
+    {
+        return $this->hasMany(DokumenPersyaratan::class);
+    }
+
+    public function timelineDocuments(): HasMany
     {
         return $this->hasMany(DokumenPersyaratan::class);
     }

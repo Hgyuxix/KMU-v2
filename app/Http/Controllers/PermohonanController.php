@@ -13,6 +13,7 @@ use App\Services\NikEncryptionService;
 use App\Services\PencabutanSuratService;
 use App\Services\PermohonanDocumentService;
 use App\Services\PermohonanService;
+use App\Services\PermohonanTimeline;
 use App\Services\SuratGenerator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
@@ -20,15 +21,20 @@ use Throwable;
 
 class PermohonanController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, PermohonanTimeline $timeline)
     {
-        $query = Permohonan::with([
-            'layanan',
-            'penerbitanSurats',
+        abort_unless(
+            $request->user()->isKelurahan()
+                && $request->user()->kelurahan_id !== null,
+            403
+        );
+
+        $query = Permohonan::with(array_merge(PermohonanTimeline::eagerLoads(), [
+            'penerbitanSurats.revocations',
             'dokumenPersyaratans' => fn ($query) => $query
                 ->where('jenis', 'arsip_surat')
                 ->whereDoesntHave('dokumenPengganti'),
-        ])
+        ]))
             ->where(
                 'kelurahan_id',
                 $request->user()->kelurahan_id
@@ -42,9 +48,8 @@ class PermohonanController extends Controller
             );
         }
 
-        $permohonans = $query
-            ->paginate(10)
-            ->withQueryString();
+        $permohonans = $query->paginate(10)->withQueryString();
+        $timeline->attachTo($permohonans);
 
         $kelurahanId =
             $request->user()->kelurahan_id;
@@ -64,19 +69,25 @@ class PermohonanController extends Controller
         );
     }
 
-    public function showRejected(Request $request, Permohonan $permohonan)
+    public function showRejected(
+        Request $request,
+        Permohonan $permohonan,
+        PermohonanTimeline $timeline
+    )
     {
         $user = $request->user();
 
         abort_unless(
             $user->isKelurahan()
+                && $user->kelurahan_id !== null
                 && (int) $permohonan->kelurahan_id
                     === (int) $user->kelurahan_id,
             403
         );
         abort_unless($permohonan->status === 'ditolak', 404);
 
-        $permohonan->load(['layanan', 'kelurahan']);
+        $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), ['kelurahan']));
+        $timeline->attachTo([$permohonan]);
 
         return view('kelurahan.pengajuan-ditolak', compact('permohonan'));
     }
@@ -160,19 +171,22 @@ class PermohonanController extends Controller
 
     public function ttdWarga(
         Request $request,
-        Permohonan $permohonan
+        Permohonan $permohonan,
+        PermohonanTimeline $timeline
         ) {
         abort_unless(
             $request->user()->role === 'fo' &&
+            $request->user()->kelurahan_id !== null &&
             $request->user()->kelurahan_id === $permohonan->kelurahan_id &&
             $permohonan->current_stage === 'fo_ttd_warga',
             403
         );
 
-        $permohonan->load([
+        $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), [
             'layanan.persyaratans' => fn ($query) => $query->where('aktif', true),
             'dokumenPersyaratans.persyaratan',
-        ]);
+        ]));
+        $timeline->attachTo([$permohonan]);
 
         return view(
             'kelurahan.ttd-warga',
@@ -398,7 +412,8 @@ class PermohonanController extends Controller
         Request $request,
         Permohonan $permohonan,
         SuratGenerator $suratGenerator,
-        ApprovalStageService $workflow
+        ApprovalStageService $workflow,
+        PermohonanTimeline $timeline
     ) {
         abort_if($permohonan->status === 'ditolak', 403);
 
@@ -418,15 +433,17 @@ class PermohonanController extends Controller
             : (
                 ($user->role === 'kecamatan' && $sameKelurahanOrUnscoped)
                 || ($user->isKelurahan()
+                    && $user->kelurahan_id !== null
                     && (int) $user->kelurahan_id === (int) $permohonan->kelurahan_id)
             );
 
         abort_unless($canPreview, 403);
 
-        $permohonan->load([
+        $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), [
             'layanan',
             'dokumenPersyaratans',
-        ]);
+        ]));
+        $timeline->attachTo([$permohonan]);
 
         $surat = null;
 
@@ -477,12 +494,14 @@ class PermohonanController extends Controller
     public function editRevisi(
         Request $request,
         Permohonan $permohonan,
-        PermohonanService $service
+        PermohonanService $service,
+        PermohonanTimeline $timeline
     ) {
         $user = $request->user();
 
         abort_unless(
             $user->isKelurahan()
+                && $user->kelurahan_id !== null
                 && (int) $permohonan->kelurahan_id
                     === (int) $user->kelurahan_id,
             403
@@ -497,11 +516,11 @@ class PermohonanController extends Controller
 
         abort_unless($isFoDraft || $isRevision, 404);
 
-        $permohonan->load([
-            'layanan.persyaratans',
+        $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), [
             'dokumenPersyaratans.persyaratan',
             'dokumenPersyaratans.documentReviews',
-        ]);
+        ]));
+        $timeline->attachTo([$permohonan]);
 
         $layanan = $permohonan->layanan;
 

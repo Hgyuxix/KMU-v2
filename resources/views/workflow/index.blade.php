@@ -25,7 +25,20 @@
     @endif
 
     <section class="section-box">
-        <h2>Menunggu tindakan Anda</h2>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
+            <div>
+                <h2>{{ request('filter') === 'handled' ? 'Permohonan yang sudah saya tangani' : 'Menunggu tindakan Anda' }}</h2>
+                <p class="muted">Lacak setiap tahap proses permohonan.</p>
+            </div>
+            <form method="GET" action="{{ route('workflow.index') }}">
+                <label for="workflow-filter">Tampilkan</label>
+                <select id="workflow-filter" name="filter">
+                    <option value="pending" @selected(request('filter') !== 'handled')>Menunggu tindakan</option>
+                    <option value="handled" @selected(request('filter') === 'handled')>Sudah saya tangani</option>
+                </select>
+                <button class="kmu-theme-btn-outline" type="submit">Terapkan</button>
+            </form>
+        </div>
         <div class="table-wrap">
             <table class="kmu-theme-table">
                 <thead>
@@ -41,11 +54,14 @@
                             @include('partials.tte-badge', ['layanan' => $permohonan->layanan])
                         </td>
                         <td>{{ $permohonan->kelurahan->nama ?? '—' }}</td>
-                        <td><span class="kmu-theme-badge-neutral">{{ str_replace('_', ' ', ucfirst($permohonan->current_stage)) }}</span></td>
+                        <td>
+                            <span class="kmu-theme-badge-neutral">{{ str_replace('_', ' ', ucfirst($permohonan->current_stage)) }}</span>
+                            <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact />
+                        </td>
                         <td><a class="kmu-theme-btn-outline" href="{{ route('workflow.show', $permohonan) }}">Tinjau →</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="6">Tidak ada permohonan yang menunggu di tahap Anda.</td></tr>
+                    <tr><td colspan="6">{{ request('filter') === 'handled' ? 'Anda belum menangani permohonan.' : 'Tidak ada permohonan yang menunggu di tahap Anda.' }}</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -69,7 +85,10 @@
                                 {{ $permohonan->layanan->nama }}<br>
                                 @include('partials.tte-badge', ['layanan' => $permohonan->layanan])
                             </td>
-                            <td>{{ ucfirst($permohonan->status) }}</td>
+                            <td>
+                                {{ ucfirst($permohonan->status) }}
+                                <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact />
+                            </td>
                             <td><a class="kmu-theme-btn-outline" href="{{ route('workflow.show', $permohonan) }}">Lihat →</a></td>
                         </tr>
                     @empty

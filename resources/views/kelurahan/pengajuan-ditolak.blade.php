@@ -52,6 +52,7 @@
                 <p style="margin:0;color:#64748b">Permohonan ini final dan tidak dapat diedit atau dikirim ulang.</p>
             </div>
         </section>
+        <x-status-tracker :steps="$permohonan->status_timeline ?? []" />
     </main>
 </body>
 

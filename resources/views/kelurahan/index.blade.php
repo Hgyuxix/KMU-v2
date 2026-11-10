@@ -131,6 +131,7 @@
                                             {{ $permohonan->catatan_revisi }}
                                         </div>
                                     @endif
+                                    <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact />
                                 </td>
                                 <td>{{ $permohonan->created_at->format('d/m/Y H:i') }}</td>
                                 <td>

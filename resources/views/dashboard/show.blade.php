@@ -64,6 +64,9 @@
                 <p style="margin:0">{{ $permohonan->alasan_penolakan }}</p>
             </section>
         @endif
+        <section style="margin-bottom:16px">
+            <x-status-tracker :steps="$permohonan->status_timeline ?? []" />
+        </section>
     </div>
 
     <main class="split-reviewer-grid">

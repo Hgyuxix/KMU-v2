@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Kelurahan;
 use App\Models\Layanan;
 use App\Models\Permohonan;
+use App\Services\PermohonanTimeline;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -18,7 +19,7 @@ class DashboardController extends Controller
      * per-kelurahan tetap diterapkan pada workflow jabatan yang memiliki scope
      * kelurahan, bukan pada dashboard monitoring tingkat kecamatan ini.
      */
-    public function index(Request $request)
+    public function index(Request $request, PermohonanTimeline $timeline)
     {
         abort_unless($request->user()?->role === 'kecamatan', 403);
 
@@ -30,7 +31,7 @@ class DashboardController extends Controller
         ]);
 
         $query = Permohonan::query()
-            ->with(['layanan', 'kelurahan'])
+            ->with(array_merge(PermohonanTimeline::eagerLoads(), ['kelurahan']))
             ->latest();
 
         if (!empty($filters['q'])) {
@@ -58,6 +59,7 @@ class DashboardController extends Controller
         }
 
         $permohonans = $query->paginate(10)->withQueryString();
+        $timeline->attachTo($permohonans);
 
         // Statistik tetap mencakup seluruh wilayah karena halaman ini adalah
         // dashboard monitoring untuk akun kecamatan.
@@ -88,21 +90,22 @@ class DashboardController extends Controller
         ));
     }
 
-    public function show(Request $request, Permohonan $permohonan)
+    public function show(
+        Request $request,
+        Permohonan $permohonan,
+        PermohonanTimeline $timeline
+    )
     {
         abort_unless($request->user()?->role === 'kecamatan', 403);
 
-        $permohonan->load([
-            'layanan.persyaratans',
+        $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), [
             'kelurahan',
             'dokumenPersyaratans.persyaratan',
             'dokumenPersyaratans.documentReviews.reviewer',
-            'auditLogs.user',
             'auditLogs.dokumenPersyaratan.persyaratan',
-            'pemroses',
-            'penyelesai',
             'penerbitanSurats.revocations',
-        ]);
+        ]));
+        $timeline->attachTo([$permohonan]);
 
         $documents = $permohonan->dokumenPersyaratans;
         $disk = Storage::disk('local');

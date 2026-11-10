@@ -39,6 +39,7 @@
                 — {{ $permohonan->layanan->nama }}
             </p>
         </div>
+        <x-status-tracker :steps="$permohonan->status_timeline ?? []" />
 
         @if(session('success'))
             <div class="alert success" style="margin-bottom: 20px;">

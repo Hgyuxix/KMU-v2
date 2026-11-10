@@ -116,6 +116,30 @@
                 color:#92400e;font-size:10pt;font-weight:700;text-align:center
             }
 
+            .tracker-screen-only .status-tracker{
+                overflow-x:auto;padding:12px;border:1px solid #c4c6cf;border-radius:10px;background:#fff
+            }
+            .tracker-screen-only .status-tracker-list{
+                display:flex;min-width:max-content;margin:0;padding:0;list-style:none
+            }
+            .tracker-screen-only .status-tracker-item{
+                position:relative;display:flex;flex:0 0 125px;gap:8px;min-width:125px;max-width:180px;padding:0 8px
+            }
+            .tracker-screen-only .status-tracker-item:not(:last-child)::after{
+                position:absolute;top:11px;left:34px;width:calc(100% - 34px);height:2px;background:#c4c6cf;content:""
+            }
+            .tracker-screen-only .status-tracker-marker{
+                z-index:1;display:grid;flex:0 0 22px;width:22px;height:22px;place-items:center;
+                border:2px solid #74777f;border-radius:50%;background:#fff;color:#43474e;font-size:12px;font-weight:800
+            }
+            .tracker-screen-only .status-tracker-content{display:grid;align-content:start;gap:3px;min-width:0;padding-top:2px}
+            .tracker-screen-only .status-tracker-label{color:#191c1e;font-size:11px;line-height:1.35}
+            .tracker-screen-only .status-tracker-meta,
+            .tracker-screen-only .status-tracker-details{color:#43474e;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+            .tracker-screen-only .is-done .status-tracker-marker{border-color:#198754;background:#e8f5ed;color:#176b4b}
+            .tracker-screen-only .is-current .status-tracker-marker{border-color:#0d5ea6;background:#eaf3fb;color:#0d5ea6}
+            .tracker-screen-only .is-rejected .status-tracker-marker{border-color:#b91c1c;background:#fee2e2;color:#991b1b}
+
             .heirs-table{width:100%;border-collapse:collapse;table-layout:fixed;margin:2mm 0;font-size:10pt}
             .heirs-table th,.heirs-table td{border:.3mm solid #111;padding:1mm 1.5mm;vertical-align:top;overflow-wrap:anywhere}
             .heirs-table thead{display:table-header-group}
@@ -135,6 +159,7 @@
                 @page{size:A4;margin:9mm 0 10mm}
                 html,body{margin:0;padding:0;background:#fff}
                 .toolbar{display:none !important}
+                .tracker-screen-only{display:none !important}
                 .paper{
                     width:244mm;min-height:0;height:auto;margin:0;
                     padding:0 17mm;box-shadow:none;overflow:visible;zoom:.86
@@ -142,6 +167,13 @@
                 .signature{margin-top:3mm !important;font-size:8pt !important;line-height:1.2 !important}
                 .signature img{width:34mm !important;height:16mm !important;margin:1mm auto !important}
                 .draft-banner{display:none !important}
+            }
+            @media (max-width:640px){
+                .tracker-screen-only .status-tracker-list{display:block;min-width:0}
+                .tracker-screen-only .status-tracker-item{min-width:0;max-width:none;padding:0 0 12px}
+                .tracker-screen-only .status-tracker-item:not(:last-child)::after{
+                    top:20px;bottom:-1px;left:10px;width:2px;height:auto
+                }
             }
         </style>
     </head>
@@ -612,6 +644,9 @@
             @if($canPrint)
                 <button class="btn" onclick="window.print()">🖨 Cetak Surat</button>
             @endif
+        </div>
+        <div class="tracker-screen-only" style="max-width:1200px;margin:16px auto;padding:0 20px">
+            <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact />
         </div>
 
         @if($canPrint || filled($surat))
