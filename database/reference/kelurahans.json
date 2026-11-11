@@ -5,10 +5,10 @@
     "kode_wilayah": "33.71.05.1001",
     "created_at": "2026-09-10 00:57:58",
     "updated_at": "2026-09-11 06:51:54",
-    "nama_lurah": "TEST LURAH",
-    "nip_lurah": "TEST-NIP-LURAH",
-    "nama_sekretaris": "TEST SEKRETARIS",
-    "nip_sekretaris": "TEST-NIP-SEKRETARIS"
+    "nama_lurah": null,
+    "nip_lurah": null,
+    "nama_sekretaris": null,
+    "nip_sekretaris": null
   },
   {
     "id": 2,

@@ -26,7 +26,9 @@ Konfigurasi juga membaca `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`, `F
 
 ### Catatan database dan volume Compose
 
-`config/database.php` memakai SQLite dan `database/database.sqlite` sebagai default. [compose.yaml](../compose.yaml) memasang volume `kmu_db_data` pada `/var/lib/kmu-db`, tetapi tidak menetapkan `DB_DATABASE` ke path tersebut. Dengan konfigurasi default, jangan menganggap volume bernama itu menyimpan file SQLite aplikasi. Pengelola harus memilih database/path yang persisten secara eksplisit sebelum menggunakan Compose untuk deployment.
+`config/database.php` memakai SQLite dan `database/database.sqlite` sebagai default. [compose.yaml](../compose.yaml) memasang volume `kmu_db_data` pada `/var/lib/kmu-db`, tetapi tidak menetapkan `DB_DATABASE` ke path tersebut. [`.env.docker.example`](../.env.docker.example) menetapkan `DB_DATABASE=kec_magelang`, dan [DOCKER_SETUP.md](../DOCKER_SETUP.md) menjelaskan file itu berada di folder project. Compose memasang folder project di `/var/www/html` dan volume terpisah di `/var/lib/kmu-db`; file Compose sendiri tidak menghubungkan `DB_DATABASE` dengan volume database.
+
+Service `app` dan `vite` memakai `env_file: .env`. Nilai environment menjadi konfigurasi container saat container dibuat; mengubah `.env` tidak mengubah environment container yang sudah ada hanya dengan me-restart-nya. Buat ulang container agar mengambil nilai env baru. Repo membuktikan lokasi mount volume, tetapi tidak membuktikan path database SQLite yang sedang dipakai deployment aktif atau apakah path tersebut berada di volume. Pengelola harus memeriksa konfigurasi container yang berjalan dan memutuskan/memastikan `DB_DATABASE` menunjuk file persisten yang benar sebelum menjalankan operasi database.
 
 ## Provisioning instalasi baru
 
@@ -39,7 +41,9 @@ Urutan berikut ditujukan untuk membuat instalasi produksi dari database kosong. 
 5. Admin membuat akun pengguna lain melalui manajemen pengguna di aplikasi.
 6. Lakukan smoke test yang disetujui pengelola: login admin, akses manajemen pengguna, alur permohonan yang relevan, dan pembacaan template/dokumen pada lingkungan target.
 
-Jangan menyalin data pejabat/NIP ke file referensi sebelum isi sumber kelurahan ditinjau dan disetujui. File JSON referensi tidak berisi data pengguna, permohonan, dokumen, atau audit. Template layanan 7 tetap memakai urutan lama sampai pihak kecamatan memutuskan perubahan.
+Empat kolom identitas pejabat (`nama_lurah`, `nip_lurah`, `nama_sekretaris`, `nip_sekretaris`) pada data referensi sengaja bernilai `null`; tidak ada form, route, atau command aplikasi khusus untuk mengisinya. Sebelum surat dicetak, pengelola wajib memastikan nama dan NIP lurah serta sekretaris sudah diisi pada baris kelurahan yang sesuai. Karena aplikasi tidak menyediakan form untuk itu, pengelola database harus mengisi kolom tersebut langsung pada database produksi melalui prosedur/admin database yang disetujui, setelah memastikan koneksi dan target database yang benar.
+
+Perhatikan bahwa ini adalah prasyarat operasional, bukan validasi yang saat ini memblokir cetak. `SuratGenerator` mengganti nama/NIP lurah kosong dengan `[NAMA LURAH BELUM DIISI]` dan `[NIP LURAH BELUM DIISI]`; template referensi menggunakan placeholder lurah pada beberapa layanan. Saat ini `SuratGenerator` tidak memetakan nama/NIP sekretaris. Jika template memuat placeholder sekretaris, placeholder itu tetap tercetak apa adanya dan dicatat sebagai warning log; template referensi saat ini tidak memuat placeholder sekretaris. File JSON referensi tidak berisi data pengguna, permohonan, dokumen, atau audit. Template layanan 7 tetap memakai urutan lama sampai pihak kecamatan memutuskan perubahan.
 
 ## Perintah dan perilaku startup yang ada di repo
 
