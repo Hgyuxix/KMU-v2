@@ -39,7 +39,8 @@ Urutan berikut ditujukan untuk membuat instalasi produksi dari database kosong. 
 3. Setelah empat tabel referensi kosong, pengelola menjalankan `php artisan kmu:muat-data-referensi`. Command membaca empat file JSON di `database/reference/` dan hanya mengisi `kelurahans`, `layanans`, `persyaratans`, serta `template_surats`. File referensi berasal dari salinan volume pengembangan (`dev-copy.sqlite`); jangan jalankan command jika salah satu tabel sudah berisi data.
 4. Jalankan `php artisan kmu:buat-admin` secara interaktif. Password dimasukkan tersembunyi, dikonfirmasi, dan minimal 12 karakter. Command membuat akun ber-role `admin`; password tidak dicetak.
 5. Admin membuat akun pengguna lain melalui manajemen pengguna di aplikasi.
-6. Lakukan smoke test yang disetujui pengelola: login admin, akses manajemen pengguna, alur permohonan yang relevan, dan pembacaan template/dokumen pada lingkungan target.
+6. Sampaikan kredensial awal secara aman. Pada login pertama, setiap pengguna wajib mengganti password awal melalui menu **Ganti Password** sebelum melanjutkan penggunaan rutin. Ini adalah prosedur operasional, bukan pemaksaan oleh sistem; pemaksaan otomatis memerlukan migration dan keputusan pengelola.
+7. Lakukan smoke test yang disetujui pengelola: login admin, akses manajemen pengguna, alur permohonan yang relevan, dan pembacaan template/dokumen pada lingkungan target.
 
 Data nama dan NIP lurah diisi melalui aplikasi oleh admin:
 

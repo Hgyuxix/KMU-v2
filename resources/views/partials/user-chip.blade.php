@@ -29,4 +29,5 @@
             </small>
         </span>
     </div>
+    <a class="{{ request()->routeIs('account.password.*') ? 'active' : '' }}" href="{{ route('account.password.edit') }}">Ganti Password</a>
 @endauth

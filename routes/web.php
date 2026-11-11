@@ -10,6 +10,7 @@ use App\Http\Controllers\ApprovalWorkflowController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\KelurahanPejabatController;
 use App\Http\Controllers\VerifikasiController;
+use App\Http\Controllers\AccountPasswordController;
 
 Route::get('/', function () {
     if (!auth()->check()) {
@@ -48,9 +49,15 @@ Route::middleware('guest')
         ->name('login.process');
 });
 
-Route::middleware(['auth', 'active'])->group(function () {
+Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    Route::get('/akun/password', [AccountPasswordController::class, 'edit'])
+        ->name('account.password.edit');
+    Route::patch('/akun/password', [AccountPasswordController::class, 'update'])
+        ->middleware('throttle:5,1')
+        ->name('account.password.update');
 
     Route::middleware('role:admin')->group(function () {
         Route::get('/admin/users',[UserManagementController::class, 'index'])
