@@ -174,11 +174,13 @@ TESSERACT_CMD=
 
 Project menggunakan SQLite.
 
-Setelah database siap, jalankan:
+Untuk deployment, setelah database siap, jalankan migrasi saja:
 
 ```bash
-php artisan migrate --seed
+php artisan migrate
 ```
+
+Deployment **tidak boleh menjalankan `php artisan db:seed` atau `php artisan migrate --seed`**. `UserSeeder` menolak berjalan saat `APP_ENV=production`. Untuk pengembangan lokal, jika memang perlu membuat akun seed, atur `SEED_USER_PASSWORD` sebelum menjalankan seeder; tanpa nilai itu, seeder membuat password acak per akun dan menampilkannya sekali di console.
 
 Kemudian bersihkan cache:
 
