@@ -53,6 +53,21 @@ class DummySuratPrintTest extends TestCase
         };
     }
 
+    private function dummyDataForLayanan(int $layananId, bool $onlyRequired): array
+    {
+        $data = [];
+
+        foreach ((config('surat')[$layananId] ?? []) as $key => $def) {
+            if ($onlyRequired && !($def['required'] ?? false)) {
+                continue;
+            }
+
+            $data[$key] = $this->dummyValue($key, $def);
+        }
+
+        return $data;
+    }
+
     public function test_cetak_semua_surat_dummy(): void
     {
         $this->seed([
@@ -68,12 +83,12 @@ class DummySuratPrintTest extends TestCase
 
         $nik = app(NikEncryptionService::class)->encrypt('3371010101010001'); // sesuaikan nama method bila beda
         $index = [];
-        $problems = [];
+        $failures = [];
         $applicationNumber = 0;
 
-        foreach (Layanan::with('templateSurat')->orderBy('id')->get() as $layanan) {
+        foreach (Layanan::with('templateSurat')->where('aktif', 1)->orderBy('id')->get() as $layanan) {
             if (!$layanan->templateSurat) {
-                $problems[] = "Layanan {$layanan->id}: tidak ada template";
+                $failures[] = "Layanan {$layanan->id} ({$layanan->nama}): tidak ada template";
                 continue;
             }
 
@@ -85,45 +100,47 @@ class DummySuratPrintTest extends TestCase
             foreach ($alurVariants as $alur) {
                 $layanan->alur_tte = $alur;
                 $layanan->save();
-                $applicationNumber++;
 
-                $data = [];
-                foreach ((config('surat')[$layanan->id] ?? []) as $key => $def) {
-                    $data[$key] = $this->dummyValue($key, $def);
+                foreach ([
+                    'semua-field' => false,
+                ] as $scenario => $onlyRequired) {
+                    $applicationNumber++;
+                    $data = $this->dummyDataForLayanan((int) $layanan->id, $onlyRequired);
+
+                    $p = Permohonan::unguarded(function () use ($layanan, $nik, $data, $applicationNumber) {
+                        return Permohonan::create([
+                            'layanan_id'    => $layanan->id,
+                            'kelurahan_id'  => \App\Models\Kelurahan::query()->value('id'),
+                            'nama_lengkap'  => 'BUDI SANTOSO',
+                            'nik'           => $nik,
+                            'tanggal_lahir' => '1980-03-10',
+                            'rt'            => '001',
+                            'rw'            => '002',
+                            'status'        => 'selesai',
+                            'current_stage' => 'selesai',
+                            'nomor_surat'   => '470/' . str_pad((string) $applicationNumber, 4, '0', STR_PAD_LEFT) . '/KMU/2026',
+                            'data_surat'    => $data,
+                        ]);
+                    });
+
+                    $surat = app(SuratGenerator::class)->generate($p);
+
+                    $html = view('permohonan.preview', [
+                        'permohonan' => $p->fresh(['layanan.templateSurat', 'kelurahan']),
+                        'surat'      => $surat,
+                        'verificationUrl' => null,
+                    ])->render();
+
+                    if (preg_match_all('/\{\{.*?\}\}|\[\[.*?\]\]/s', $html, $matches)) {
+                        $leakedPlaceholders = array_values(array_unique($matches[0]));
+                        $failures[] = "Layanan {$layanan->id} ({$layanan->nama}), skenario {$scenario} ({$alur}): "
+                            . 'placeholder bocor: ' . implode(', ', $leakedPlaceholders);
+                    }
+
+                    $name = sprintf('layanan-%02d-%s-%s.html', $layanan->id, $alur, $scenario);
+                    File::put("$outDir/$name", $html);
+                    $index[] = "<li><a href=\"$name\" target=\"_blank\">Layanan {$layanan->id} · {$layanan->nama} · $alur · $scenario</a></li>";
                 }
-
-                Permohonan::unguarded(function () use (&$p, $layanan, $nik, $data, $applicationNumber) {
-                    $p = Permohonan::create([
-                        'layanan_id'    => $layanan->id,
-                        'kelurahan_id'  => \App\Models\Kelurahan::query()->value('id'),
-                        'nama_lengkap'  => 'BUDI SANTOSO',
-                        'nik'           => $nik,
-                        'tanggal_lahir' => '1980-03-10',
-                        'rt'            => '001',
-                        'rw'            => '002',
-                        'status'        => 'selesai',
-                        'current_stage' => 'selesai',
-                        'nomor_surat'   => '470/' . str_pad((string) $applicationNumber, 4, '0', STR_PAD_LEFT) . '/KMU/2026',
-                        'data_surat'    => $data,
-                    ]);
-                });
-
-                $surat = app(SuratGenerator::class)->generate($p);
-
-                if (preg_match_all('/\{\{\s*(\w+)\s*\}\}/', $surat, $m)) {
-                    $problems[] = "Layanan {$layanan->id} ({$alur}): placeholder bocor: "
-                        . implode(', ', array_unique($m[1]));
-                }
-
-                $html = view('permohonan.preview', [
-                    'permohonan' => $p->fresh(['layanan.templateSurat', 'kelurahan']),
-                    'surat'      => $surat,
-                    'verificationUrl' => null,
-                ])->render();
-
-                $name = sprintf('layanan-%02d-%s.html', $layanan->id, $alur);
-                File::put("$outDir/$name", $html);
-                $index[] = "<li><a href=\"$name\" target=\"_blank\">Layanan {$layanan->id} · {$layanan->nama} · $alur</a></li>";
             }
         }
 
@@ -131,12 +148,14 @@ class DummySuratPrintTest extends TestCase
             "$outDir/index.html",
             '<!doctype html><meta charset="utf-8"><title>Surat dummy</title><h2>Surat dummy</h2><ul>'
             . implode('', $index) . '</ul>'
-            . ($problems ? '<h3 style="color:#b91c1c">Masalah</h3><ul><li>' . implode('</li><li>', $problems) . '</li></ul>' : '<p>Tidak ada placeholder bocor.</p>')
+            . ($failures
+                ? '<h3 style="color:#b91c1c">Placeholder/template bermasalah</h3><ul><li>' . implode('</li><li>', $failures) . '</li></ul>'
+                : '<p>Tidak ada placeholder bocor.</p>')
         );
 
         fwrite(STDOUT, "\nOutput: $outDir/index.html\n");
-        fwrite(STDOUT, $problems ? "MASALAH:\n- " . implode("\n- ", $problems) . "\n" : "Tidak ada placeholder bocor.\n");
+        fwrite(STDOUT, $failures ? "Placeholder/template bermasalah:\n- " . implode("\n- ", $failures) . "\n" : "Tidak ada placeholder bocor.\n");
 
-        $this->assertTrue(true);
+        $this->assertSame([], $failures, "Placeholder/template bermasalah:\n- " . implode("\n- ", $failures));
     }
 }
