@@ -1,0 +1,91 @@
+# Serah-terima deployment KMU v2
+
+Dokumen ini disiapkan untuk pengelola infrastruktur. Isinya merangkum fakta yang dapat diperiksa pada repo saat penulisan; bukan bukti bahwa deployment atau perubahan database telah dilakukan. Tidak ada migration atau operasi database yang dijalankan untuk serah-terima ini.
+
+## Konfigurasi lingkungan
+
+Atur nilai produksi di secret manager atau `.env` pada host, bukan di image atau repo. `.env.example` berisi nilai lokal (`APP_ENV=local`, `APP_DEBUG=true`, SQLite, dan Turnstile kosong), jadi jangan gunakan tanpa mengganti nilai berikut.
+
+### Wajib untuk operasi aplikasi
+
+| Variabel | Pengaturan |
+|---|---|
+| `APP_ENV` | `production`. |
+| `APP_DEBUG` | `false`. |
+| `APP_KEY` | Kunci aplikasi non-kosong dan stabil. Jangan mengganti kunci instalasi yang sudah berjalan tanpa prosedur rotasi yang disetujui. |
+| `APP_URL` | URL publik aplikasi. Domain dan skema HTTPS harus ditentukan pengelola. |
+| `DB_CONNECTION` | Pilih driver dan endpoint database yang dipakai. Konfigurasi mendukung SQLite, MySQL/MariaDB, PostgreSQL, dan SQL Server. |
+| `DB_DATABASE` | Nama database atau path SQLite yang benar-benar persisten. |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` | Isi untuk koneksi database jaringan; alternatifnya koneksi dapat diberikan melalui `DB_URL`. |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Pasangan kunci Cloudflare Turnstile yang valid. Route login memakai verifikasi Turnstile; jika token atau secret tidak tersedia/verifikasi gagal, login ditolak. |
+| `NIK_ENCRYPTION_KEY` | Base64 dari tepat 32 byte. Key ini diperlukan untuk mengenkripsi dan mendekripsi NIK; simpan stabil dan backup secara aman bersama backup database. Kehilangan atau penggantian key tanpa rencana re-enkripsi membuat NIK yang telah tersimpan tidak dapat didekripsi. |
+
+Konfigurasi juga membaca `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`, `FILESYSTEM_DISK`, dan `MAIL_*`. Default repo untuk session, cache, dan queue adalah `database`; disk default adalah `local`, dengan root dokumen privat di `storage/app/private`. Sesuaikan pilihan driver dan prasyarat skemanya dengan lingkungan yang diputuskan pengelola. Mail default di konfigurasi adalah `log`; bila mail harus dikirim keluar, tentukan mailer dan kredensialnya.
+
+`SEED_USER_PASSWORD` hanya untuk seeder pada lingkungan non-produksi dan PHPUnit. Jangan gunakan seeder untuk provisioning akun produksi: `UserSeeder` menolak berjalan ketika `app()->isProduction()`. Jika variabel itu kosong pada lingkungan non-produksi, seeder membuat password acak per akun baru dan mencetak kredensial tersebut sekali saat seeder berjalan. Simpan output dengan aman.
+
+### Catatan database dan volume Compose
+
+`config/database.php` memakai SQLite dan `database/database.sqlite` sebagai default. [compose.yaml](../compose.yaml) memasang volume `kmu_db_data` pada `/var/lib/kmu-db`, tetapi tidak menetapkan `DB_DATABASE` ke path tersebut. Dengan konfigurasi default, jangan menganggap volume bernama itu menyimpan file SQLite aplikasi. Pengelola harus memilih database/path yang persisten secara eksplisit sebelum menggunakan Compose untuk deployment.
+
+## Perintah dan perilaku startup yang ada di repo
+
+Perintah Compose yang didefinisikan:
+
+```sh
+docker compose build app
+docker compose up -d app
+docker compose ps
+docker compose logs -f app
+```
+
+Ini menjelaskan cara membangun dan menjalankan service `app` yang ada; **bukan** pernyataan bahwa konfigurasi Compose saat ini siap produksi. `Dockerfile` dan `compose.yaml` menjalankan `php artisan serve --host=0.0.0.0 --port=8000`, Compose memasang seluruh direktori repo sebagai bind mount, dan service `vite` adalah server development. Tinjau pemisahan source/image, server aplikasi produksi, proses, dan port sebelum deployment internet-facing.
+
+Tidak ada `docker-entrypoint.sh` di repo. Tidak ada perintah `migrate` atau `db:seed` pada `CMD` Dockerfile maupun command service `app` di Compose. Karena itu startup yang didefinisikan repo **tidak** menjalankan migration atau seeder otomatis. Tidak ada deployment yang dijalankan sebagai bagian dari dokumen ini.
+
+### Larangan operasional
+
+- Jangan menjalankan `php artisan db:seed` di produksi.
+- Jangan menjalankan `php artisan migrate:fresh` atau `php artisan migrate:rollback` pada database produksi.
+- Jangan menjalankan `TemplateSuratSeeder` di produksi. Template produksi dikelola terpisah; seeder bukan sumber kebenaran template produksi.
+- Jangan menjalankan migration atau seeder sebagai langkah startup otomatis tanpa prosedur dan persetujuan pengelola.
+
+## Port dan reverse proxy
+
+Mapping Compose `"8000:8000"` tidak menetapkan alamat host, sehingga port dipublikasikan pada semua interface host. Service Vite juga mempublikasikan `"5173:5173"` dengan host `0.0.0.0`. Jangan mengekspos port development Vite ke publik.
+
+Untuk konfigurasi di belakang reverse proxy, rekomendasinya adalah bind port aplikasi hanya ke loopback host, misalnya `127.0.0.1:8000:8000`, dan proxy ke sana melalui HTTPS. Mapping tersebut **belum** diterapkan pada `compose.yaml`; perubahan konfigurasi dan terminasi TLS/domain menjadi tanggung jawab pengelola.
+
+## Dokumen privat, backup, dan restore
+
+`config/filesystems.php` mendefinisikan disk `local` dengan root `storage/app/private` dan `serve=false`. Kode aplikasi menyimpan/membaca dokumen melalui disk lokal tersebut. Pastikan direktori itu persisten dan tidak disajikan langsung sebagai konten publik.
+
+Repo tidak mendefinisikan mekanisme, jadwal, retensi, enkripsi, atau tool backup/restore database produksi. Prosedur yang perlu disiapkan pengelola:
+
+1. Ambil backup database dan arsip `storage/app/private` sebagai satu titik pemulihan yang konsisten; catatan database merujuk berkas dokumen.
+2. Batasi akses dan lindungi backup yang berisi dokumen warga serta data NIK dengan kontrol yang sesuai.
+3. Untuk restore, pulihkan snapshot database dan arsip dokumen pasangannya ke lokasi disk lokal yang dikonfigurasi, pertahankan path dan permission yang diperlukan, lalu uji pembacaan dokumen pada lingkungan terisolasi.
+4. Tetapkan dan dokumentasikan verifikasi integritas serta uji restore berkala. Detail perintah backup database bergantung pada driver yang dipilih dan tidak ditentukan repo.
+
+## Queue dan scheduler
+
+Konfigurasi queue default adalah `database`, tetapi pencarian pada kode aplikasi tidak menemukan job `ShouldQueue` atau pemanggilan dispatch. Tidak ditemukan task scheduler; `routes/console.php` hanya mendefinisikan command `inspire`. Berdasarkan kode saat ini tidak ada worker queue atau cron scheduler khusus aplikasi yang perlu dijalankan. Tinjau ulang apabila fitur/aset baru menambahkan job atau task terjadwal.
+
+## Perlu diputuskan pengelola infrastruktur
+
+Hal berikut tidak dapat ditentukan dari repo:
+
+- Domain/hostname publik dan terminasi HTTPS, sertifikat, serta konfigurasi reverse proxy.
+- Database produksi, lokasi persisten yang dipilih, kredensial, jaringan, dan siapa yang mengelola migration saat perubahan skema disetujui.
+- Sistem backup, enkripsi, lokasi salinan, retensi, jadwal, pemilik, serta frekuensi uji restore.
+- Monitoring, alerting, pengumpulan log, kebijakan retensi, dan penanggung jawab respons insiden.
+- Nilai produksi Turnstile dan pengelolaan rahasia `APP_KEY`/`NIK_ENCRYPTION_KEY`.
+- Server proses produksi dan strategi deployment yang menggantikan server development `artisan serve`/Vite pada Compose saat ini.
+
+## Ringkasan gap penerimaan dan audit
+
+Ringkasan ini mengacu pada [penerimaan.md](./penerimaan.md) dan [audit-layanan.md](./audit-layanan.md); status test di dokumen penerimaan adalah hasil yang tercatat pada dokumen tersebut, bukan hasil run baru.
+
+- **Penerimaan:** migrasi diuji pada SQLite in-memory, belum otomatis pada salinan database file terisolasi. Sejumlah kriteria R2–R5 hanya terbukti sebagian: perilaku TTD warga belum aktif pada data volume (flag `butuh_ttd_warga` tercatat 0 baris); cakupan uji historis, kombinasi tahap/alur dan permukaan UI tracker belum lengkap; uji batas query hanya pada dashboard; dan uji permohonan ditolak tidak mencakup semua permukaan dalam satu test. Dokumen juga mencatat permohonan ditolak tidak masuk filter “Sudah saya tangani”, QR preview belum membatasi ke penerbitan aktif, serta alur pencabutan non-TTE/BSrE belum diputuskan.
+- **Audit layanan/template:** audit template memakai `dev-copy.sqlite` dan bukan pemeriksaan langsung database produksi. Field wajib `keperluan` layanan 3, `alasan_perceraian` layanan 4, dan `hubungan_ahli_waris` layanan 5 tidak dicetak; urutan template layanan 7 berbeda antara salinan DB audit dan seeder; dan data lama layanan 10 dapat menghasilkan nomor KK kosong. Seeder template bukan sumber kebenaran template produksi.
+- **Uji render dummy:** test placeholder aktif menjalankan semua layanan aktif dengan payload lengkap dan payload field wajib sesuai aturan validasi; dokumen audit mencatat tidak ada placeholder bocor pada run pengujian tersebut. Itu tidak menyelesaikan temuan konten wajib yang tidak dicetak di atas.
