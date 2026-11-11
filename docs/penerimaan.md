@@ -20,7 +20,15 @@ Tidak ada perubahan kode aplikasi, test, migration, atau data pada R6. Dokumen i
 | FO mengajukan pencabutan, pejabat mengonfirmasi, status dan audit tercatat. | Terbukti | `PencabutanSuratTest::test_fo_berwenang_mengajukan_pencabutan_sukses`; `PencabutanSuratTest::test_audit_log_tertangkap_dengan_lengkap`; `PencabutanKonfirmasiTest::test_pejabat_berwenang_konfirmasi_salah_penerbitan_dicabut`; `PencabutanKonfirmasiTest::test_audit_log_konfirmasi_tertangkap_lengkap` | — |
 | Transisi pencabutan yang tidak valid ditolak. | Terbukti | `PencabutanSuratTest::test_dobel_pengajuan_menunggu_konfirmasi_ditolak`; `PencabutanSuratTest::test_pencabutan_pada_penerbitan_suspend_ditolak`; `PencabutanKonfirmasiTest::test_konfirmasi_dobel_ditolak`; `PencabutanKonfirmasiTest::test_hasil_konfirmasi_tidak_valid_ditolak` | — |
 | Seluruh test lulus atau kegagalan lama dipisahkan dari regresi baru. | Terbukti | Run penuh `php artisan test`: 203 passed, 0 failed | Baseline yang disimpan tidak diperbarui; hasil aktual dicatat di atas. |
-| Migrasi terbukti berjalan pada salinan database. | Belum terbukti | `PenerbitanSuratTest::test_backfill_creates_penerbitan_surat_with_preserved_token`; `VerifikasiTokenTest::test_backfill_migration_assigns_unique_tokens_only_to_numbered_rows` | Kedua test memakai SQLite in-memory; belum ada test yang menjalankan migrasi pada salinan database file yang terisolasi. |
+| Migrasi terbukti berjalan pada salinan database. | Sebagian (terbukti manual, belum otomatis) | `PenerbitanSuratTest::test_backfill_creates_penerbitan_surat_with_preserved_token`; `VerifikasiTokenTest::test_backfill_migration_assigns_unique_tokens_only_to_numbered_rows` | Kedua test memakai SQLite in-memory; belum ada test yang menjalankan migrasi pada salinan database file yang terisolasi. Bukti pelaksanaan manual tercatat di bagian berikut. |
+
+## Bukti manual (di luar test otomatis)
+
+Catatan pemilik; bukan hasil verifikasi dokumen ini:
+
+- 6 Nov: tiga migrasi Blok 2 dijalankan pada `dev-copy.sqlite` tanpa error.
+- 10 Nov: `migrate:status` di container menunjukkan batch 11 berstatus `Ran`.
+- Backup volume 10 Nov: `integrity_check` ok; 40 permohonan bernomor = 40 penerbitan; 0 penerbitan tanpa token; 0 permohonan bernomor tanpa penerbitan; 45 permohonan utuh.
 
 ## Keputusan R2 — tanda tangan warga
 
@@ -54,7 +62,7 @@ Tidak ada perubahan kode aplikasi, test, migration, atau data pada R6. Dokumen i
 | Kriteria | Status | Test yang membuktikan | Celah yang diketahui |
 |---|---|---|---|
 | Satu sumber timeline membentuk langkah untuk setiap `alur_tte`, menyertakan TTD warga hanya bila dibutuhkan. | Terbukti | `PermohonanTimelineTest::test_timeline_contains_steps_for_each_tte_flow_and_only_required_citizen_signature` | — |
-| State langkah reviewer dan FO memakai aktor/waktu; langkah selesai hanya dianggap selesai bila lebih baru dari revisi terakhir; peristiwa revisi/kirim ulang tampil. | Sebagian | `PermohonanTimelineTest::test_timeline_shows_revision_events_and_only_marks_approvals_newer_than_latest_revision`; `PermohonanTimelineTest::test_citizen_signature_step_uses_active_ttd_document_timestamp`; `PermohonanTimelineTest::test_fo_finalization_uses_archive_document_time_until_marked_complete` | Test tidak mencakup setiap kombinasi tahap/alur dan semua sumber waktu/aktor data lama. |
+| State langkah reviewer dan FO memakai aktor/waktu; langkah selesai hanya dianggap selesai bila lebih baru dari revisi terakhir; peristiwa revisi/kirim ulang tampil. | Sebagian | `PermohonanTimelineTest::test_timeline_shows_revision_events_and_only_marks_approvals_newer_than_latest_revision_done`; `PermohonanTimelineTest::test_citizen_signature_step_uses_active_ttd_document_timestamp`; `PermohonanTimelineTest::test_fo_finalization_uses_archive_document_time_until_marked_complete` | Test tidak mencakup setiap kombinasi tahap/alur dan semua sumber waktu/aktor data lama. |
 | Ditolak menjadi terminal merah berbasis audit dan tidak ditampilkan sebagai Selesai. | Terbukti | `PermohonanTimelineTest::test_rejected_timeline_is_a_red_terminal_event_not_a_completed_step` | — |
 | FO dan reviewer mengikuti cakupan kelurahan; role pejabat memperoleh filter “Sudah saya tangani” berdasarkan approver role. | Sebagian | `PermohonanTimelineTest::test_fo_application_list_keeps_the_existing_kelurahan_scope`; `PermohonanTimelineTest::test_reviewer_handled_filter_uses_role_column_and_kelurahan_scope`; `FinalRejectionWorkflowTest::test_rejected_detail_is_scoped_to_the_kelurahan_and_requires_rejected_status` | Permohonan ditolak tidak muncul di filter “Sudah saya tangani”; penolakan hanya tercatat di `audit_logs`, bukan kolom `*_oleh`. |
 | Tracker dipasang pada daftar/detail FO, workflow pejabat, dan dashboard, tidak pada verifikasi publik. | Sebagian | `FinalRejectionWorkflowTest::test_rejected_detail_is_scoped_to_the_kelurahan_and_requires_rejected_status`; `WorkflowStageHardeningRegressionTest::test_reviewer_queue_returns_the_expected_view_and_scoped_queue`; `PermohonanTteBadgeTest::test_authenticated_user_sees_tte_badge_from_application_service` | Test rute/render yang ada tidak memastikan semua permukaan menampilkan komponen tracker; halaman verifikasi publik sengaja tidak menampilkan timeline permohonan. |
@@ -70,3 +78,4 @@ Tidak ada perubahan kode aplikasi, test, migration, atau data pada R6. Dokumen i
 - QR preview memakai penerbitan bernomor terbaru; aturan "hanya penerbitan aktif" belum diterapkan.
 - Penerbitan dibuat di observer (saving), belum di service eksplisit; observer memperbarui penerbitan terbaru tanpa cek status.
 - Jalur non-TTE untuk pencabutan belum diputuskan; BSrE belum ada spesifikasi.
+- `DummySuratPrintTest` hanya mencetak `MASALAH` (layanan 8, 9, 12, 13 tanpa template di DB hasil seeder) tanpa assert. DB volume punya 16 template, sedangkan seeder menghasilkan 12; seeder bukan sumber kebenaran template produksi.
