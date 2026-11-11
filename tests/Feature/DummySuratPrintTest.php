@@ -58,7 +58,8 @@ class DummySuratPrintTest extends TestCase
         $data = [];
 
         foreach ((config('surat')[$layananId] ?? []) as $key => $def) {
-            if ($onlyRequired && !($def['required'] ?? false)) {
+            $required = !is_array($def) || ($def['required'] ?? true);
+            if ($onlyRequired && !$required) {
                 continue;
             }
 
@@ -103,6 +104,7 @@ class DummySuratPrintTest extends TestCase
 
                 foreach ([
                     'semua-field' => false,
+                    'field-wajib' => true,
                 ] as $scenario => $onlyRequired) {
                     $applicationNumber++;
                     $data = $this->dummyDataForLayanan((int) $layanan->id, $onlyRequired);
