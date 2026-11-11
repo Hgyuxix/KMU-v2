@@ -1,49 +1,30 @@
-# Dokumen Keputusan — QR & Verifikasi Surat (KMU)
+# Keputusan dan Kondisi Akhir — QR & Verifikasi Surat
 
-**Referensi:** docs/implementationplan.md bagian 0 (Keputusan Desain FINAL)
-**Tanggal:** 2026-11-04
-**Status:** FINAL — jangan dibuka lagi selama 2 hari (selama tahap 1)
+**Referensi keputusan:** [implementationplan.md](./implementationplan.md) bagian 0 dan keputusan pencabutan surat.
+**Pembaruan kondisi akhir:** 2026-11-11.
 
-## 1. Keputusan Desain (3 Keputusan Final)
+## Aturan keputusan
 
-| # | Keputusan | Pilihan Final |
-|---|-----------|---------------|
-| 1 | Relasi permohonan ↔ penerbitan | Satu permohonan boleh punya banyak penerbitan (riwayat terpisah). Token menempel ke penerbitan_surats, bukan permohonans. |
-| 2 | Data halaman publik | Hanya: nomor surat, jenis layanan, tanggal terbit, instansi, status hukum. Tanpa nama, NIK, alamat, kelurahan warga. Detail tambahan didiskusikan dengan kecamatan nanti (ditunda, tidak memblokir). |
-| 3 | QR surat lama saat ada pengganti | QR lama tetap aktif, menampilkan status surat lama + info "digantikan oleh surat nomor X". Tidak pernah dialihkan. |
+1. Satu permohonan dapat memiliki beberapa record `penerbitan_surats` sebagai riwayat; token kanonis menempel pada record penerbitan.
+2. Token penerbitan tidak dihapus atau diregenerasi hanya karena `permohonans.nomor_surat` dikosongkan. Backfill mempertahankan token lama bila ada.
+3. Halaman publik menampilkan nomor, layanan, tanggal terbit, instansi, dan status hukum; tidak menampilkan identitas atau data pribadi warga.
+4. QR surat lama tidak dialihkan ke penerbitan pengganti. Token surat lama tetap menunjuk pada record surat lama dan statusnya.
+5. QR preview seharusnya memakai token dari penerbitan yang bernomor dan **berstatus `aktif`**. Ini adalah aturan yang diinginkan, bukan jaminan yang sudah dipenuhi oleh pemilihan record di preview saat ini.
 
-## 2. Aturan Turunan (Binding)
+## Implementasi yang terverifikasi
 
-| # | Aturan | Sumber |
-|---|--------|--------|
-| 2.1 | Token tidak boleh dihapus/diregenerasi karena perubahan data permohonan (termasuk nomor_surat dikosongkan). | Keputusan 1 |
-| 2.2 | Token QR yang sudah pernah dicetak harus dipertahankan saat backfill. | Keputusan 1 |
-| 2.3 | Status hukum surat hanya berubah lewat service/transisi yang tercatat di audit log. | Keputusan 1 |
-| 2.4 | QR pada preview hanya ditampilkan jika ada penerbitan bernomor dan memakai token penerbitan tersebut. | Konfirmasi pemilik produk |
+- Lookup publik dilakukan melalui `penerbitan_surats.verification_token`, menerima status `aktif`, `suspend`, `dicabut`, dan `digantikan`; permohonan berstatus `ditolak` tidak ditampilkan. Lihat `VerifikasiController`.
+- Halaman publik tidak memuat nama, NIK, alamat, maupun kelurahan warga. Status suspend, dicabut, dan surat yang digantikan ditampilkan pada token/record suratnya sendiri.
+- Backfill penerbitan mempertahankan token permohonan yang sudah ada. `permohonans.verifikasi_token` masih ada sebagai fallback kompatibilitas: observer menulisnya saat nomor berubah, dan penolakan final mengosongkannya. Lookup publik tidak membacanya.
+- Test terkait meliputi `VerifikasiTokenTest::test_valid_token_shows_minimal_summary_and_security_headers`, `VerifikasiTokenTest::test_semua_status_publik_tidak_mengandung_data_pribadi_warga`, `VerifikasiTokenTest::test_suspended_revoked_and_replaced_issuance_tokens_remain_verifiable`, `PenerbitanSuratTest::test_backfill_creates_penerbitan_surat_with_preserved_token`, dan `FinalRejectionWorkflowTest::test_each_active_reviewer_role_can_reject_only_at_its_stage_and_audit_is_complete`.
 
-## 3. Implikasi terhadap Spesifikasi Pencabutan Surat (docs/specifications/pencabutan-surat-kmu.md)
+## Batasan dan tindak lanjut yang diketahui
 
-Spesifikasi pencabutan saat ini masih menempatkan verifikasi_token pada tabel permohonans. Untuk konsistensi dengan keputusan di atas, tabel tersebut perlu disejajarkan:
+- **QR preview belum membatasi record ke status aktif.** `PermohonanController::preview` memilih penerbitan bernomor dengan token terbaru berdasarkan ID tanpa filter status; record `suspend`, `dicabut`, atau `digantikan` dapat menjadi sumber URL QR. Jadi syarat “aktif dan bernomor” belum sepenuhnya dipenuhi. Perubahan ini belum dilakukan pada penutupan R6.
+- Penerbitan dibuat atau diperbarui di `PermohonanObserver::saving`, bukan melalui service penerbitan eksplisit. Observer memperbarui penerbitan terbaru tanpa memeriksa status. Pemindahan ke service tetap backlog.
+- `permohonans.verifikasi_token` bukan sumber kanonis, tetapi kolom fallback/kompatibilitas masih digunakan observer dan dikosongkan saat penolakan final.
+- Jalur pencabutan untuk penerbitan non-TTE belum diputuskan; spesifikasi/kontrak BSrE belum tersedia. Tidak ada integrasi BSrE yang diklaim.
 
-- penerbitan_surats harus memiliki kolom verification_token (unique, immutable setelah dibuat).
-- permohonans.verifikasi_token tidak boleh lagi menjadi sumber kanonis untuk verifikasi publik.
-- Saat nomor_surat di permohonans dikosongkan, token QR pada penerbitan_surats terkait tidak boleh dihapus.
+## Cakupan test dan dokumen terkait
 
-## 4. Perubahan yang Diharapkan pada Implementasi (untuk Blok 2)
-
-| # | File | Perubahan |
-|---|------|-----------|
-| 4.1 | database/migrations/ | Buat tabel penerbitan_surats dengan verification_token, permohonan_id (FK, tidak unique), status (aktif/suspend/dicabut/digantikan), digantikan_oleh_id, pengganti_dari_id, is_tte, diterbitkan_oleh, timestamps. |
-| 4.2 | app/Observers/PermohonanObserver.php | Hapus logika yang null-kan verifikasi_token saat nomor_surat dikosongkan. Token tidak boleh dihapus. |
-| 4.3 | app/Http/Controllers/VerifikasiController.php | Ubah lookup dari permohonans.verifikasi_token ke penerbitan_surats.verification_token. Tambahkan suspend dan dicabut ke daftar status yang tetap dapat diakses via token. |
-| 4.4 | resources/views/verifikasi/show.blade.php | Untuk status suspend/dicabut, jangan tampilkan nama_lengkap dan kelurahan. Tampilkan hanya nomor surat, jenis layanan, tanggal terbit, dan badge status hukum. |
-| 4.5 | resources/views/permohonan/preview.blade.php | Pastikan QR mencetak verification_token dari penerbitan_surats, bukan permohonans. |
-| 4.6 | tests/Feature/VerifikasiTokenTest.php | Ubah test_revision_revokes_old_token_and_reissuance_creates_a_different_token agar assert token tidak dihapus saat nomor_surat null. Tambah test untuk status suspend dan dicabut yang tetap bisa diverifikasi via token lama. |
-
-## 5. Hal yang Masih Membutuhkan Konfirmasi (TBD)
-
-| Item | Alasan TBD |
-|------|-----------|
-| Pejabat berwenang untuk non-TTE | Belum dikonfirmasi instansi. Implementasi jalur TTE dulu, flag is_tte, tidak buat aturan baru untuk non-TTE. |
-| Kontrak API BSrE / VerifGW | Belum ada. Tidak mengarang integrasi BSrE. |
-| Detail tambahan halaman publik | Ditunda, tidak memblokir tahap 1. |
+Suite penuh terakhir: **203 passed (2546 assertions), 0 failed**. Detail bukti per kriteria dan celah test tercatat pada [penerimaan.md](./penerimaan.md). Spesifikasi yang lebih luas untuk pencabutan masih ada di [pencabutan-surat-kmu.md](./specifications/pencabutan-surat-kmu.md); catatan kondisi aktual di dokumen ini mengutamakan kode dan test terkini daripada rencana lama di spesifikasi tersebut.

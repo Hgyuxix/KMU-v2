@@ -1,14 +1,15 @@
-# Audit read-only dan rancangan revisi alur permohonan
+# Audit alur permohonan dan kondisi implementasi
 
-**Tanggal audit:** 2026-11-10
-**Batasan:** hanya membaca kode dan menjalankan `SELECT` ke `database/dev-copy.sqlite` dalam mode read-only. Tidak ada perubahan kode, test, migration, atau config; tidak menjalankan migrate maupun test. Rancangan ini belum menetapkan keputusan bisnis.
+**Audit awal:** 2026-11-10. **Sinkronisasi kondisi akhir:** 2026-11-11.
+
+Bagian awal dokumen mencatat snapshot audit read-only pada `database/dev-copy.sqlite`; bagian keputusan dan kondisi akhir di bawah telah diselaraskan dengan implementasi R2–R5. Snapshot data bukan gambaran database produksi.
 
 ## Ringkasan
 
-- Jalur persetujuan saat ini: FO mengisi permohonan; berkas persyaratan biasa diunggah bersama input; untuk layanan yang perlu TTD warga, pemohon menandatangani, FO scan dan mengunggahnya sebelum review Kasi Pemerintahan. Setelah itu, urutan reviewer bergantung pada konfigurasi TTE.
-- Tahap `fo_ttd_warga` sudah menempatkan tanda tangan warga sebelum upload scan TTD dan sebelum review Kasi. Namun, berkas non-TTD dapat diunggah lebih awal saat input. Jika revisi (2) bermaksud menunda **semua** scan/upload sampai sesudah tanda tangan, perlu pemisahan tahap upload baru.
-- Saat ini aturan “per dokumen” diterapkan pada Kasi Pemerintahan, Kasi Umum, dan Sekcam; Lurah dan Camat melihat berkas untuk tugas TTE tanpa menandai satu per satu. Baris review juga dibuat untuk setiap tahap reviewer.
-- `dev-copy` memiliki 41 permohonan: 4 di `kasi_pemerintahan_review` (status `diajukan`), 37 di `selesai` (8 `disetujui`, 29 `selesai`). Tidak ada permohonan terbuka di tahap reviewer non-Kasi.
+- Jalur aktif: FO mengisi permohonan; jika ada persyaratan aktif `butuh_ttd_warga`, pemohon menandatangani dan FO mengunggah scan sebelum review Kasi Pemerintahan. Review per dokumen hanya dilakukan Kasi Pemerintahan; tahap non-Kasi meneruskan atau melakukan TTE sesuai alur layanan.
+- Flag `butuh_ttd_warga` masih 0 baris pada DB volume yang diperiksa, sehingga gerbang tersedia tetapi belum aktif untuk layanan di volume tersebut.
+- `ditolak` adalah status final di `current_stage=selesai`, berbeda dari `selesai`/`disetujui`, tanpa penanda penyelesaian. Permohonan yang sudah bernomor atau memiliki penerbitan tidak dapat ditolak; jalurnya pencabutan.
+- `dev-copy` pada snapshot audit memiliki 41 permohonan: 4 di `kasi_pemerintahan_review` (status `diajukan`), 37 di `selesai` (8 `disetujui`, 29 `selesai`). Data tersebut historis, bukan kondisi volume saat ini atau produksi.
 - Tidak ada class Policy khusus yang ditemukan. Otorisasi alur dijalankan oleh middleware role/rute dan `ApprovalStageService::canAct/canView`.
 
 ## 1. Alur saat ini
@@ -39,11 +40,11 @@ FO finalisasi → unggah arsip surat (opsi pada UI) → tandai selesai
 | `fo_ttd_warga` | FO dari kelurahan yang sama | Cetak lembar, pemohon tanda tangan, FO scan lalu upload jenis `ttd_warga`; sesudah upload, lanjut ke Kasi Pemerintahan. |
 | `kasi_pemerintahan_review` | Kasi Pemerintahan sesuai cakupan kelurahan | Pemeriksaan dokumen per dokumen dan persetujuan tahap. Tanpa TTE: langsung selesai. Dengan TTE: ke Lurah. |
 | `lurah_review` | Lurah sesuai kelurahan | Menandatangani TTE. Ke FO finalisasi untuk `lurah_saja`; ke Kasi Umum untuk `lurah_dan_camat`. |
-| `kasi_umum_review` | Kasi Umum | Pemeriksaan dokumen per dokumen dan teruskan ke Sekcam. |
-| `sekcam_review` | Sekcam | Pemeriksaan dokumen per dokumen dan teruskan ke Camat. |
+| `kasi_umum_review` | Kasi Umum | Teruskan ke Sekcam; tidak ada review per dokumen pada tahap ini. |
+| `sekcam_review` | Sekcam | Teruskan ke Camat; tidak ada review per dokumen pada tahap ini. |
 | `camat_review` | Camat | Menandatangani TTE, lalu ke FO finalisasi. |
 | `fo_finalisasi` | FO dari kelurahan yang sama | Pratinjau/cetak, unggah arsip surat, lalu tandai selesai. Upload arsip bersifat pilihan di UI; tombol selesai terpisah. |
-| `selesai` | Tidak ada tindakan alur persetujuan aktif | Terminal untuk pekerjaan workflow. Dapat berstatus `selesai` atau `disetujui` untuk jalur tanpa TTE. |
+| `selesai` | Tidak ada tindakan alur persetujuan aktif | Status `selesai`/`disetujui` menandakan selesai sesuai alur; status `ditolak` juga memakai tahap terminal ini tetapi tidak dianggap selesai. |
 
 Alur aktual untuk `approve`, cabang `alur_tte`, review wajib, penetapan nomor, dan revisi ada di [`ApprovalStageService.php`](../app/Services/ApprovalStageService.php#L143). FO submit dan jalur TTD ada di [`PermohonanController.php`](../app/Http/Controllers/PermohonanController.php#L93) dan [`ApprovalStageService.php`](../app/Services/ApprovalStageService.php#L105). Langkah cetak → tanda tangan → scan → upload tertulis pada [`ttd-warga.blade.php`](../resources/views/kelurahan/ttd-warga.blade.php#L117); upload mengirim dokumen ke Kasi pada baris 169–239 di controller.
 
@@ -57,9 +58,9 @@ Alur aktual untuk `approve`, cabang `alur_tte`, review wajib, penetapan nomor, d
 
 ### Revisi FO, penolakan, dan audit
 
-`catatan_revisi` adalah jalur **koreksi**: reviewer aktif mengisi catatan, status menjadi `revisi`, tahap kembali ke `fo_input`, kolom pemrosesan/selesai dibersihkan, dan `nomor_surat` dikosongkan. `audit_logs` mencatat `revisi_diminta`, status sebelum/sesudah, catatan, dan tahap peminta. FO mengirim perbaikan; permohonan kembali ke `kasi_pemerintahan_review`, sementara tahap peminta dibaca dari audit log untuk menentukan berkas mana yang perlu diganti. Rujukan: [`ApprovalStageService.php`](../app/Services/ApprovalStageService.php#L222), [`PermohonanService.php`](../app/Services/PermohonanService.php#L107), dan [`PermohonanService.php`](../app/Services/PermohonanService.php#L863).
+`catatan_revisi` adalah jalur **koreksi**: reviewer aktif mengisi catatan, status menjadi `revisi`, tahap kembali ke `fo_input`, kolom penyelesaian dibersihkan, dan nomor dikosongkan. Audit `revisi_diminta` mencatat status sebelum/sesudah, catatan, dan tahap peminta. Setelah FO mengirim perbaikan, permohonan kembali ke review Kasi Pemerintahan; histori audit menentukan tahap peminta dan berkas yang perlu diganti. Rujukan: [`ApprovalStageService.php`](../app/Services/ApprovalStageService.php#L222), [`PermohonanService.php`](../app/Services/PermohonanService.php#L107), dan [`PermohonanService.php`](../app/Services/PermohonanService.php#L863).
 
-Kolom `alasan_penolakan` sudah ada di tabel dan model, tetapi tidak ditemukan aksi/controller alur penolakan yang menggunakannya. Itu dapat menjadi penyimpanan alasan penolakan baru, tetapi semantiknya perlu diputuskan terpisah dari `catatan_revisi`. `audit_logs` memiliki aksi, status sebelum/sesudah, catatan, user, dan waktu; `stage` nullable ditambahkan kemudian. Rujukan: [`2026_09_08_015720_add_kelurahan_and_workflow_fields_to_permohonans_table.php`](../database/migrations/2026_09_08_015720_add_kelurahan_and_workflow_fields_to_permohonans_table.php#L22), [`2026_09_17_075917_create_audit_logs_table.php`](../database/migrations/2026_09_17_075917_create_audit_logs_table.php#L10), dan [`2026_10_12_120000_add_stage_to_audit_logs_table.php`](../database/migrations/2026_10_12_120000_add_stage_to_audit_logs_table.php#L10).
+Berbeda dari revisi, aksi `tolak` bersifat final. Alasan wajib disimpan pada `alasan_penolakan`; `catatan_revisi` tidak diubah. Hanya reviewer yang aktif pada tahapnya menurut `canAct` yang dapat menolak, dan hanya selama nomor surat kosong serta belum ada penerbitan. Penolakan mengatur status `ditolak`, tahap `selesai`, serta audit `permohonan_ditolak` dengan tahap penolak dan alasan; tidak membuat nomor/penerbitan/QR dan tidak mengisi penanda selesai. Setelah penerbitan, jalurnya pencabutan. FO hanya dapat melihat alasan; permohonan ditolak tidak dapat diedit atau dikirim ulang.
 
 Observer merekam perpindahan `current_stage` sebagai teks pada `catatan` (`tahap_diperbarui`), bukan mengisi kolom `audit_logs.stage` dengan tahap asal/tujuan terstruktur. Log status dokumen dan log permintaan revisi mengisi `stage` secara eksplisit. Rujukan: [`PermohonanObserver.php`](../app/Observers/PermohonanObserver.php#L111), [`ApprovalWorkflowController.php`](../app/Http/Controllers/ApprovalWorkflowController.php#L219), dan `ApprovalStageService.php` baris 230–254.
 
@@ -80,54 +81,20 @@ Rujukan: [`ApprovalStageService.php`](../app/Services/ApprovalStageService.php#L
 
 ## 3. Rancangan alur baru untuk tanda tangan/upload dan review dokumen
 
-### Usulan urutan (perlu konfirmasi cakupan “upload”)
-
-Kode saat ini **sudah** meminta tanda tangan basah, scan, lalu upload dokumen TTD sebelum review Kasi. Perbedaannya: berkas persyaratan biasa diunggah pada langkah input awal. Jika perubahan yang dimaksud adalah semua scan/berkas menunggu sampai pemohon selesai tanda tangan, usulan tahap eksplisit:
+### Urutan yang berlaku
 
 ```text
-FO isi data permohonan (tanpa upload berkas persyaratan)
-  → fo_ttd_warga: cetak → pemohon tanda tangan
-  → fo_upload_dokumen (BARU): FO scan dokumen yang perlu di-scan,
-      upload dokumen TTD + berkas persyaratan lain
-  → Kasi Pemerintahan (satu-satunya review per dokumen)
-  → [alur persetujuan/TTE yang berlaku]
-  → FO finalisasi / arsip surat
+FO isi data
+  → [fo_ttd_warga bila ada persyaratan aktif butuh_ttd_warga]
+  → Kasi Pemerintahan: pemeriksaan dokumen dan persetujuan tahap
+  → [Lurah (TTE) → Kasi Umum (teruskan) → Sekcam (teruskan) → Camat (TTE)]
+  → FO finalisasi
+  → Selesai
 ```
 
-“Scan” adalah kegiatan di luar aplikasi, bukan tahap database saat ini; tahap baru di atas mengatur kapan scan hasilnya diunggah, bukan mengklaim bahwa aplikasi melakukan scan. Jika revisi (2) hanya menyangkut urutan TTD warga dan file `ttd_warga`, tahap baru mungkin tidak diperlukan: urutan tersebut telah ada dan cukup ditegaskan/ditata ulang di UI.
+Cabang TTE ditentukan oleh `layanan.alur_tte`; alur tanpa TTE berakhir setelah Kasi lalu selesai. Berkas persyaratan non-TTD dapat diunggah saat input; dokumen TTD warga diunggah pada tahap khusus sebelum review Kasi. Tidak ada tahap `fo_upload_dokumen` terpisah.
 
-### Pemetaan tahap lama → usulan
-
-| Tahap lama | Usulan | Perubahan/penanganan |
-|---|---|---|
-| `fo_input` | `fo_input` | Pertahankan input; jika semua dokumen harus menyusul TTD, hentikan upload persyaratan pada tahap ini. |
-| `fo_ttd_warga` | `fo_ttd_warga` → `fo_upload_dokumen` (baru) | Tahap ini hanya mencetak/menyelesaikan tanda tangan. Tahap baru mengumpulkan scan dan upload. Bila cakupan (2) hanya file TTD, tahap baru dapat dihindari. |
-| `kasi_pemerintahan_review` | sama | Tetap menjadi tahap pertama setelah berkas siap; satu-satunya tempat review per dokumen. |
-| `lurah_review` | sama | Tindakan TTE/teruskan saja; bukan review dokumen per dokumen. |
-| `kasi_umum_review` | sama | Teruskan saja; tidak membuat/mewajibkan review per dokumen. |
-| `sekcam_review` | sama | Teruskan saja; tidak membuat/mewajibkan review per dokumen. |
-| `camat_review` | sama | Tindakan TTE/teruskan saja; bukan review dokumen per dokumen. |
-| `fo_finalisasi` | sama, tunduk keputusan penerbitan | Tentukan apakah nomor/penerbitan dibuat sebelum atau sesudah arsip final. |
-| `selesai` | sama | Terminal; dipertimbangkan bersama opsi status `ditolak`. |
-
-Apabila disetujui, tahap baru perlu ditambahkan ke enum/constraint tahap dan semua guard/controller/view/transisi yang bergantung pada `current_stage`. Dampak terhadap permohonan lama perlu dibatasi pada yang belum selesai:
-
-| `current_stage` di snapshot `dev-copy` | Jumlah | Usulan pemetaan saat cutover |
-|---|---:|---|
-| `fo_input` | 0 | Tidak ada record untuk dipetakan pada snapshot. |
-| `fo_ttd_warga` | 0 | Tidak ada record; ke depannya lanjut ke tahap upload baru bila revisi (2) mencakup semua dokumen. |
-| `kasi_pemerintahan_review` | 4 | Tetap di tahap ini; tidak perlu ulang input atau signature. |
-| `lurah_review`, `kasi_umum_review`, `sekcam_review`, `camat_review`, `fo_finalisasi` | 0 | Tidak ada record untuk dipetakan pada snapshot. |
-| `selesai` | 37 (8 status `disetujui`, 29 status `selesai`) | Tetap selesai; jangan dibuka kembali. |
-
-Angka di atas berasal dari `SELECT current_stage, status, COUNT(*) FROM permohonans GROUP BY current_stage, status` pada `dev-copy.sqlite` yang dibuka dengan `mode=ro`. Snapshot ini tidak membuktikan distribusi database produksi.
-
-### Perubahan aturan review per dokumen
-
-1. Hanya `kasi_pemerintahan_review` yang membuat/menyimpan keputusan `document_reviews` untuk dokumen aktif.
-2. `assertRequiredDocumentsReady` tetap memastikan jumlah dan keberadaan dokumen wajib, tetapi status `sesuai` per-dokumen hanya diwajibkan pada Kasi Pemerintahan. Lurah, Kasi Umum, Sekcam, dan Camat dapat melihat dokumen dan meneruskan/menandatangani sesuai peran, tanpa aksi per dokumen.
-3. Jangan membuat baris review baru pada tahap non-Kasi setelah perubahan berlaku. Batasi endpoint update review ke role/tahap Kasi, bukan hanya menyembunyikan tombol.
-4. Jangan menghapus riwayat `document_reviews` lama. Baris tahap non-Kasi yang sudah ada dipertahankan sebagai histori legacy; jangan mengartikannya sebagai checklist wajib bagi alur baru.
+Hanya Kasi Pemerintahan membuat/mengubah review dokumen aktif dan status dokumen `sesuai` dari review Kasi menjadi prasyarat gerbang yang sesuai. Lurah, Kasi Umum, Sekcam, dan Camat melihat dokumen untuk tugasnya, tetapi tidak menjalankan review per dokumen. Riwayat review non-Kasi yang sudah ada dipertahankan sebagai histori legacy, bukan prasyarat alur baru. Referensi endpoint dan service ada di bagian 2 serta [`ApprovalStageService.php`](../app/Services/ApprovalStageService.php#L143).
 
 ## 4. Penolakan final
 
@@ -174,7 +141,7 @@ Tracker R5 memakai satu sumber timeline di [`PermohonanTimeline.php`](../app/Ser
 
 `PermohonanController::preview` saat ini memilih penerbitan bernomor terbaru tanpa filter status (`whereNotNull(nomor_surat)`, `latest(id)`), lihat [`PermohonanController.php`](../app/Http/Controllers/PermohonanController.php#L443). Maka penerbitan berstatus `suspend`, `dicabut`, atau `digantikan` masih dapat menjadi sumber QR preview.
 
-**Usulan:** preview/cetak suatu surat harus menunjuk ke record penerbitan yang memang sedang dicetak, bukan memilih “terbaru” secara implisit. Surat pengganti mendapat record penerbitan dan token baru; QR pada surat lama tetap menunjuk ke record lama dan halaman publik dapat menyatakan bahwa surat itu telah digantikan. Jangan mengganti token atau menautkan cetakan baru ke token penerbitan lama. Untuk aksi “cetak surat yang berlaku”, hanya record aktif yang layak dipilih; jika tidak ada record aktif, jangan fallback diam-diam ke record dicabut/digantikan. Apakah ada kebutuhan untuk mencetak ulang dokumen historis/nonaktif dari layar preview yang sama?
+**Keputusan:** QR preview hanya boleh berasal dari penerbitan yang bernomor dan berstatus `aktif`. Surat pengganti harus memiliki record penerbitan dan token tersendiri; QR pada surat lama tetap menunjuk ke record lama, bukan dialihkan. Implementasi preview saat ini belum menerapkan syarat status aktif: ia memilih penerbitan bernomor terbaru dan dapat mengambil penerbitan `suspend`, `dicabut`, atau `digantikan`. Ini celah yang diketahui dan belum diperbaiki pada R6. Ketentuan verifikasi publik dan QR ada di [qr-verifikasi.md](./qr-verifikasi.md).
 
 ### b. Pergeseran nomor/penerbitan, observer, dan pencabutan
 
@@ -189,7 +156,7 @@ Jika titik penetapan nomor dipindah:
 
 ### c. Pemindahan pembuatan penerbitan ke service eksplisit
 
-Usulan: setelah urutan tahap dan momen “diterbitkan” disepakati/stabil, pindahkan pembuatan penerbitan dari observer ke service eksplisit yang dipanggil pada satu transisi final. Service sebaiknya membuat record baru untuk penerbitan/pengganti, menjamin token unik, mengunci transisi agar tidak membuat duplikat, dan tidak mengubah record lama yang statusnya nonaktif. Observer sebaiknya tidak menjadi pengganti keputusan bisnis “terbitkan surat”; perubahan itu perlu dirancang dan diuji setelah keputusan alur, bukan bagian dari audit ini.
+Backlog: pembuatan/pembaruan penerbitan masih berada di `PermohonanObserver::saving`, bukan service eksplisit. Observer memperbarui penerbitan terbaru tanpa memeriksa status. Pemindahan ke service harus menjaga record historis dan hanya membuat record/token baru pada transisi penerbitan yang sah; pekerjaan ini belum dilakukan pada R6. Momen penerbitan formal dan jalur non-TTE untuk pencabutan belum diputuskan; spesifikasi/kontrak BSrE belum tersedia.
 
 ## 8. Keputusan revisi 2
 
@@ -201,7 +168,7 @@ Pada tahap Kasi Pemerintahan, `assertRequiredDocumentsReady` yang sudah ada teta
 
 Gerbang TTE Lurah/Camat juga berlaku ketika layanan tidak mensyaratkan TTD warga sebagai no-op. TTE tetap terjadi sesudah pemohon menandatangani lembar; TTE elektronik dicetak kemudian pada bagian surat yang telah ditandatangani warga. Tidak ada perubahan pada status legacy maupun review historis.
 
-Keputusan terkait penolakan final, bar tahap/riwayat detail, preview hanya dari penerbitan `aktif`, penerbitan sesudah persetujuan terakhir, dan larangan pencabutan selain penerbitan aktif tetap sebagaimana keputusan pengguna sebelumnya. Pemindahan pembuatan penerbitan dari observer ke service eksplisit masuk backlog setelah R2–R5 stabil; bukan bagian implementasi ini.
+Keputusan tracker R5: timeline tunggal memakai alur layanan, data aktor/waktu workflow, dokumen TTD warga/arsip, dan audit revisi/penolakan. Komponen tracker tampil pada dashboard, daftar/detail FO, serta daftar/detail reviewer tanpa ditempatkan pada verifikasi publik. Filter reviewer “Sudah saya tangani” membaca kolom approver `*_oleh`; penolakan hanya tercatat di audit sehingga belum muncul di filter itu. Batas query hanya diuji untuk dashboard, belum untuk `kelurahan.index` atau `workflow.index`. Ringkasan test/celah ada di [penerimaan.md](./penerimaan.md).
 
 ## 9. Keputusan revisi 3
 
@@ -209,8 +176,8 @@ Review dan pembaruan status per-dokumen hanya dilakukan pada `kasi_pemerintahan_
 
 Endpoint update status memberi 403 kecuali aktor adalah Kasi Pemerintahan yang sedang berada pada tahap Kasi Pemerintahan dan berwenang atas permohonan itu. Batas kelurahan tetap diberlakukan. Di halaman workflow, kontrol keputusan per dokumen hanya tampak pada tahap Kasi; reviewer tahap lain tetap dapat membuka dokumen tanpa memberi keputusan dokumen.
 
-74 baris review tahap non-Kasi di `dev-copy` tetap dipertahankan utuh sebagai histori legacy dan tidak menjadi prasyarat approve. Tidak ada perubahan urutan tahap, revisi, penolakan, dashboard, atau data.
+Baris review tahap non-Kasi yang telah ada dipertahankan sebagai histori legacy dan tidak menjadi prasyarat approve. Berbeda dari snapshot audit awal, implementasi R4 menambahkan penolakan final dan R5 menambahkan tracker pada dashboard/daftar/detail; lihat bagian 4 dan 6.
 
 ## 10. Pertanyaan terbuka dan backlog
 
-Belum ada pertanyaan keputusan yang menghalangi R3. Item backlog yang disetujui adalah memindahkan pembuatan penerbitan dari observer ke service eksplisit setelah R2 sampai R5 stabil.
+Backlog/celah yang masih diketahui: preview QR belum memfilter penerbitan `aktif`; penerbitan masih dibuat/diperbarui oleh observer; permohonan ditolak tidak tercakup filter “Sudah saya tangani”; pengukuran query belum mencakup daftar FO dan workflow; flag `butuh_ttd_warga` masih 0 baris pada DB volume; dan jalur non-TTE pencabutan/BSrE belum diputuskan. Tidak ada perubahan aplikasi, test, migration, atau data sebagai bagian penutupan R6.
