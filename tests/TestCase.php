@@ -45,4 +45,14 @@ abstract class TestCase extends BaseTestCase
         $_ENV[$name] = $value;
         $_SERVER[$name] = $value;
     }
+
+    protected function refreshApplication()
+    {
+        parent::refreshApplication();
+
+        $db = config('database.connections.' . config('database.default') . '.database');
+        if ($db !== ':memory:') {
+            throw new \RuntimeException("Test dihentikan: database bukan :memory: ({$db})");
+        }
+    }
 }
