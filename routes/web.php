@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DokumenController;
 use App\Http\Controllers\ApprovalWorkflowController;
 use App\Http\Controllers\Admin\UserManagementController;
+use App\Http\Controllers\Admin\KelurahanPejabatController;
 use App\Http\Controllers\VerifikasiController;
 
 Route::get('/', function () {
@@ -64,6 +65,13 @@ Route::middleware(['auth', 'active'])->group(function () {
             ->name('admin.users.update');
         Route::patch('/admin/users/{user}/toggle-status',[UserManagementController::class, 'toggleStatus'])
             ->name('admin.users.toggle-status');
+    });
+
+    Route::middleware('role:admin,strict')->group(function () {
+        Route::get('/admin/kelurahan/pejabat', [KelurahanPejabatController::class, 'index'])
+            ->name('admin.kelurahan.pejabat.index');
+        Route::patch('/admin/kelurahan/{kelurahan}/pejabat', [KelurahanPejabatController::class, 'update'])
+            ->name('admin.kelurahan.pejabat.update');
     });
 
     Route::middleware('role:kelurahan,fo')->group(function () {

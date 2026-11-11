@@ -41,9 +41,14 @@ Urutan berikut ditujukan untuk membuat instalasi produksi dari database kosong. 
 5. Admin membuat akun pengguna lain melalui manajemen pengguna di aplikasi.
 6. Lakukan smoke test yang disetujui pengelola: login admin, akses manajemen pengguna, alur permohonan yang relevan, dan pembacaan template/dokumen pada lingkungan target.
 
-Empat kolom identitas pejabat (`nama_lurah`, `nip_lurah`, `nama_sekretaris`, `nip_sekretaris`) pada data referensi sengaja bernilai `null`; tidak ada form, route, atau command aplikasi khusus untuk mengisinya. Sebelum surat dicetak, pengelola wajib memastikan nama dan NIP lurah serta sekretaris sudah diisi pada baris kelurahan yang sesuai. Karena aplikasi tidak menyediakan form untuk itu, pengelola database harus mengisi kolom tersebut langsung pada database produksi melalui prosedur/admin database yang disetujui, setelah memastikan koneksi dan target database yang benar.
+Data nama dan NIP lurah diisi melalui aplikasi oleh admin:
 
-Perhatikan bahwa ini adalah prasyarat operasional, bukan validasi yang saat ini memblokir cetak. `SuratGenerator` mengganti nama/NIP lurah kosong dengan `[NAMA LURAH BELUM DIISI]` dan `[NIP LURAH BELUM DIISI]`; template referensi menggunakan placeholder lurah pada beberapa layanan. Saat ini `SuratGenerator` tidak memetakan nama/NIP sekretaris. Jika template memuat placeholder sekretaris, placeholder itu tetap tercetak apa adanya dan dicatat sebagai warning log; template referensi saat ini tidak memuat placeholder sekretaris. File JSON referensi tidak berisi data pengguna, permohonan, dokumen, atau audit. Template layanan 7 tetap memakai urutan lama sampai pihak kecamatan memutuskan perubahan.
+1. Login dengan akun ber-role `admin`.
+2. Buka **Data Pejabat Kelurahan** dari halaman Manajemen Akun.
+3. Isi nama lurah dan NIP 18 angka untuk masing-masing kelurahan, lalu pilih **Simpan Data Lurah**.
+4. Ulangi untuk kelima kelurahan. Setiap perubahan dicatat bersama akun admin, kelurahan, serta nilai yang berubah sebelum dan sesudah.
+
+Cetak pada tahap `fo_finalisasi` akan ditolak dengan pesan “Data pejabat kelurahan belum diisi, hubungi admin” apabila template surat menggunakan tanda tangan lurah dan nama atau NIP-nya belum lengkap. Preview draft tetap tersedia dengan penanda draft. Kolom sekretaris tidak diubah oleh halaman ini. File JSON referensi tidak berisi data pengguna, permohonan, dokumen, atau audit. Template layanan 7 tetap memakai urutan lama sampai pihak kecamatan memutuskan perubahan.
 
 ## Perintah dan perilaku startup yang ada di repo
 

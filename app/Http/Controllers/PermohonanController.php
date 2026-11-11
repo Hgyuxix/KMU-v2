@@ -440,10 +440,39 @@ class PermohonanController extends Controller
         abort_unless($canPreview, 403);
 
         $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), [
-            'layanan',
+            'layanan.templateSurat',
             'dokumenPersyaratans',
         ]));
         $timeline->attachTo([$permohonan]);
+
+        $isFoFinalization = $permohonan->status === 'diajukan'
+            && $permohonan->current_stage === 'fo_finalisasi'
+            && filled($permohonan->nomor_surat);
+        $usesLurahSignature = in_array(
+            $permohonan->layanan->alur_tte,
+            ['lurah_saja', 'lurah_dan_camat'],
+            true
+        ) && preg_match(
+            '/\{\{\s*(?:nama_lurah|nip_lurah)\s*\}\}/',
+            (string) $permohonan->layanan->templateSurat?->isi_template
+        ) === 1;
+        $hasLurahData = filled($permohonan->kelurahan?->nama_lurah)
+            && filled($permohonan->kelurahan?->nip_lurah);
+
+        if (
+            $isFoFinalization
+                && $usesLurahSignature
+                && (
+                    blank($permohonan->kelurahan?->nama_lurah)
+                    || blank($permohonan->kelurahan?->nip_lurah)
+                )
+        ) {
+            return response()->view(
+                'errors.pejabat-belum-diisi',
+                [],
+                422
+            );
+        }
 
         $surat = null;
 
@@ -487,7 +516,13 @@ class PermohonanController extends Controller
 
         return view(
             'permohonan.preview',
-            compact('permohonan', 'surat', 'verificationUrl')
+            compact(
+                'permohonan',
+                'surat',
+                'verificationUrl',
+                'usesLurahSignature',
+                'hasLurahData'
+            )
         );
     }
 

@@ -15,6 +15,11 @@ class EnsureUserHasRole
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
+        $strict = in_array('strict', $roles, true);
+        $roles = array_values(array_filter(
+            $roles,
+            fn (string $role) => $role !== 'strict'
+        ));
         $user = $request->user();
 
         if (!$user || !in_array($user->role, $roles, true)) {
@@ -23,6 +28,10 @@ class EnsureUserHasRole
             // daripada tampilkan halaman error 403 yang membingungkan.
             if (!$user) {
                 return redirect()->route('login');
+            }
+
+            if ($strict) {
+                abort(403);
             }
 
             $home = match ($user->role) {

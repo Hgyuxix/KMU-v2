@@ -214,6 +214,21 @@
             'CAMAT MAGELANG UTARA'
         );
 
+        $usesLurahSignature = $usesLurahSignature ?? (
+            in_array($alurTte, ['lurah_saja', 'lurah_dan_camat'], true)
+            && preg_match(
+                '/\{\{\s*(?:nama_lurah|nip_lurah)\s*\}\}/',
+                (string) $permohonan->layanan->templateSurat?->isi_template
+            ) === 1
+        );
+        $hasLurahData = $hasLurahData ?? (
+            filled($permohonan->kelurahan?->nama_lurah)
+            && filled($permohonan->kelurahan?->nip_lurah)
+        );
+        $showLurahSignature = $usesLurahSignature
+            || $hasLurahData
+            || !$isFoFinalization;
+
         $formData = $permohonan->data_surat ?? [];
 
         if (is_string($formData)) {
@@ -679,7 +694,7 @@
                     </div>
                 @endif
 
-                @if(in_array($alurTte, ['lurah_saja', 'lurah_dan_camat'], true))
+                @if(in_array($alurTte, ['lurah_saja', 'lurah_dan_camat'], true) && $showLurahSignature)
                     <div class="tte-signatures">
 
                         @if($signatureHasApplicant)
@@ -750,7 +765,7 @@
                 @endif
             </div>
 
-            @if(in_array($alurTte, ['lurah_saja', 'lurah_dan_camat'], true))
+            @if(in_array($alurTte, ['lurah_saja', 'lurah_dan_camat'], true) && $showLurahSignature)
                 @if($verificationUrl)
                     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
