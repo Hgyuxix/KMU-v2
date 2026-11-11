@@ -1,0 +1,146 @@
+[
+  {
+    "id": 1,
+    "layanan_id": 1,
+    "judul": "SURAT KETERANGAN TIDAK MAMPU",
+    "isi_template": "Yang bertanda tangan di bawah ini, menerangkan dengan sesungguhnya bahwa :\n\nNama Lengkap : {{ nama_lengkap }} / {{ jenis_kelamin }}\nTempat&Tanggal Lahir / Status : {{ tempat_lahir }}, {{ tanggal_lahir }} / {{ status }}\nKewarganegaraan & Agama : Indonesia / {{ agama }}\nPekerjaan : {{ pekerjaan }}\nTempat Tinggal : {{ alamat }}\n\nKota : {{ kota }}\nBukti Diri : KK/KTP No. {{ nik }}\nKeperluan : {{ keperluan }}\nBerlaku Mulai : {{ berlaku_mulai }} s/d {{ berlaku_sampai }}\nKeterangan lain-lain : Yang bersangkutan benar warga Kelurahan {{ nama_kelurahan }} Kecamatan Magelang Utara Kota Magelang dan kurang mampu.\n{{ keterangan_lain }}\n\nDemikian untuk menjadikan maklum bagi yang berkepentingan.\n\nNomor : {{ nomor_surat }}\nTanggal : {{ tanggal }}\n\nMagelang, {{ tanggal }}\n\nPemohon\n{{ nama_lengkap }}\n\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 13:47:31"
+  },
+  {
+    "id": 2,
+    "layanan_id": 2,
+    "judul": "SURAT PERNYATAAN BELUM MENIKAH",
+    "isi_template": "Yang bertanda tangan di bawah:\n\nNama : {{ nama_lengkap }}\nTempat dan tanggal lahir : {{ tempat_lahir }}, {{ tanggal_lahir }}\nAgama : {{ agama }}\nPekerjaan : {{ pekerjaan }}\nAlamat : {{ alamat }}\nKec. Magelang Utara Kota Magelang\n\nMenyatakan bahwa sampai saat ini saya belum pernah menikah ({{ status_pernyataan }}) dengan siapapun.\n\nDemikian surat pernyataan ini saya buat dengan sebenarnya, dan jika pada di kemudian hari ada pernyataan saya yang tidak benar maka saya siap di proses secara hukum dan tidak akan melibatkan pihak kelurahan {{ nama_kelurahan }}.\n\nMagelang, {{ tanggal }}\n\n[[DECLARANT_SIGNATURE_BEGIN]]\nYang Membuat Pernyataan\nMaterai Rp.10.000,-\n[[RUANG_TTD_PERNYATAAN]]\n{{ nama_lengkap }}\n[[DECLARANT_SIGNATURE_END]]\n\nSaksi – Saksi :\n\n[[WITNESS_GRID_BEGIN]]\n1. {{ saksi_1 }}\n2. {{ saksi_2 }}\n3. {{ saksi_3 }}\n4. {{ saksi_4 }}\n[[WITNESS_GRID_END]]",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-10-20 09:38:41"
+  },
+  {
+    "id": 3,
+    "layanan_id": 3,
+    "judul": "SURAT KETERANGAN DOMISILI",
+    "isi_template": "Yang bertanda tangan di bawah ini :\n\nNama : {{ nama_lurah }}\nNIP : {{ nip_lurah }}\nJabatan : Lurah {{ nama_kelurahan }}\n\nDengan ini menerangkan bahwa \"{{ nama_lengkap }}\" yang beralamat di {{ alamat_domisili }} RT {{ rt }} RW {{ rw }} Kelurahan {{ nama_kelurahan }} Kecamatan Magelang Utara Kota Magelang benar berdomisili di alamat tersebut dan masuk wilayah Kelurahan {{ nama_kelurahan }}, Kecamatan Magelang Utara, Kota Magelang.\n\nDemikian surat keterangan ini dibuat untuk dapat dipergunakan sebagaimana mestinya.\n\nMagelang, {{ tanggal }}\n\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-10-20 09:13:59"
+  },
+  {
+    "id": 4,
+    "layanan_id": 4,
+    "judul": "SURAT PENGANTAR CERAI",
+    "isi_template": "Yang bertanda tangan di bawah ini, menerangkan dengan sesungguhnya bahwa :\n\nNama Lengkap : {{ nama_lengkap }} / {{ jenis_kelamin }}\nTempat&Tanggal Lahir / Status : {{ tempat_lahir }}, {{ tanggal_lahir }} / {{ status }}\nKewarganegaraan & Agama : Indonesia / {{ agama }}\nPekerjaan : {{ pekerjaan }}\nTempat Tinggal : {{ alamat }}\n\nKota : {{ kota }}\nBukti Diri : KK/KTP No. {{ nik }}\nKeperluan : Kelengkapan Administrasi Permohonan Pengajuan Perceraian an. {{ nama_lengkap }} dan {{ nama_pasangan }} ke Pengadilan Agama Kota Magelang.\nBerlaku Mulai : {{ berlaku_mulai }} s/d {{ berlaku_sampai }}\nKeterangan lain-lain : Yang bersangkutan benar warga Kelurahan {{ nama_kelurahan }} Kecamatan Magelang Utara Kota Magelang.\n\nDemikian untuk menjadikan maklum bagi yang berkepentingan.\n\nNomor : {{ nomor_surat }}\nTanggal : {{ tanggal }}\n\nMagelang, {{ tanggal }}\n\nPemohon\n{{ nama_lengkap }}\n\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 13:47:31"
+  },
+  {
+    "id": 5,
+    "layanan_id": 5,
+    "judul": "SURAT PENGANTAR PENGAJUAN SANTUNAN KEMATIAN",
+    "isi_template": "Yang bertanda tangan di bawah ini, menerangkan dengan sesungguhnya bahwa :\n\nNama Lengkap : {{ nama_lengkap }} / {{ jenis_kelamin }}\nTempat&Tanggal Lahir / Status : {{ tempat_lahir }}, {{ tanggal_lahir }} / {{ status }}\nKewarganegaraan & Agama : Indonesia / {{ agama }}\nPekerjaan : {{ pekerjaan }}\nTempat Tinggal : {{ alamat }}\n\nKota : {{ kota }}\nBukti Diri : KK/KTP No. {{ nik }}\nKeperluan : Persyaratan Pengajuan Usulan Permohonan Bantuan Santunan Kematian an. Alm. {{ nama_almarhum }}\nBerlaku Mulai : {{ berlaku_mulai }} s/d {{ berlaku_sampai }}\nKeterangan lain-lain : Bahwa Alm. {{ nama_almarhum }} Benar-benar bertempat tinggal di {{ alamat_almarhum }} RT {{ rt_almarhum }} RW {{ rw_almarhum }} Kelurahan {{ nama_kelurahan }} Kecamatan Magelang Utara Kota Magelang.\n\nDemikian untuk menjadikan maklum bagi yang berkepentingan.\n\nNomor : {{ nomor_surat }}\nTanggal : {{ tanggal }}\n\nMagelang, {{ tanggal }}\n\nPemohon\n{{ nama_lengkap }}\n\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 13:47:31"
+  },
+  {
+    "id": 6,
+    "layanan_id": 6,
+    "judul": "SURAT KETERANGAN KUASA PENGAMBILAN PENSIUN",
+    "isi_template": "Yang bertanda tangan di bawah ini, menerangkan dengan sesungguhnya bahwa :\n\nNama Lengkap : {{ nama_penerima_kuasa }} / {{ jenis_kelamin }}\nTempat&Tanggal Lahir / Status : {{ tempat_lahir }}, {{ tanggal_lahir }} / {{ status }}\nKewarganegaraan & Agama : Indonesia / {{ agama }}\nPekerjaan : {{ pekerjaan }}\nTempat Tinggal : {{ alamat }}\n\nKota : {{ kota }}\nBukti Diri : KK/KTP No. {{ nik }}\nKeperluan : Surat kuasa pengambilan pensiun an. {{ nama_pemberi_kuasa }}\nBerlaku Mulai : {{ berlaku_mulai }} s/d {{ berlaku_sampai }}\nKeterangan lain-lain : Yang bersangkutan benar warga Kelurahan Kramat Selatan Kecamatan Magelang Utara Kota Magelang, an. {{ nama_pemberi_kuasa }} benar masih hidup dan sudah lanjut usia.\n\nDemikian untuk menjadikan maklum bagi yang berkepentingan.\n\nNomor : {{ nomor_surat }}\nTanggal : {{ tanggal }}\n\nMagelang, {{ tanggal }}\n\nPemohon\n{{ nama_lengkap }}\n\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 13:47:31"
+  },
+  {
+    "id": 7,
+    "layanan_id": 7,
+    "judul": "SURAT KETERANGAN PENGHASILAN ORANG TUA",
+    "isi_template": "Yang bertanda tangan di bawah ini:\n\nNama : {{ nama_lengkap }}\nNIK : {{ nik }}\nTempat, Tanggal Lahir : {{ tempat_lahir_orang_tua }}, {{ tanggal_lahir }}\nPekerjaan : {{ pekerjaan }}\nAgama : {{ agama_orang_tua }}\nAlamat : {{ alamat_orang_tua }}\n\nAdalah Wali dari :\n\nNama : {{ nama_anak }}\nJenis Kelamin : {{ jenis_kelamin_anak }}\nAlamat : {{ alamat_anak }}\n\nAdalah benar berstatus sebagai warga kami yang bekerja sebagai {{ pekerjaan }} dan berpenghasilan per bulan rata-rata Rp {{ penghasilan_per_bulan }}.\n\nDemikian surat keterangan ini dibuat dengan sebenar-benarnya dan data yang diisikan sesuai kondisi yang sesungguhnya berdasarkan keterangan dari yang bersangkutan untuk keperluan {{ keperluan }}.\n\nApabila di kemudian hari ditemukan perbedaan data, maka yang bersangkutan sanggup bertanggung jawab tanpa melibatkan pihak manapun.\n\nMagelang, {{ tanggal }}\n\n[[DECLARANT_SIGNATURE_BEGIN]]\nYang Membuat Pernyataan\n[[RUANG_TTD_PERNYATAAN]]\nMaterai 10000\n{{ nama_lengkap }}\n[[DECLARANT_SIGNATURE_END]]\n\nTercatat di registrasi Kelurahan\nNomor : {{ nomor_surat }}\nTanggal : {{ tanggal }}",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-02 15:42:01"
+  },
+  {
+    "id": 8,
+    "layanan_id": 8,
+    "judul": "SURAT KETERANGAN IZIN PENGGUNAAN TANAH",
+    "isi_template": "Yang bertanda tangan di bawah ini menerangkan bahwa:\n\nNama Pemohon : {{ nama_lengkap }}\n\nNIK : {{ nik }}\n\nTanggal Lahir : {{ tanggal_lahir }}\n\nRT / RW : {{ rt }} / {{ rw }}\n\nNama Pemilik Tanah : {{ nama_pemilik_tanah }}\n\nNIK Pemilik Tanah : {{ nik_pemilik_tanah }}\n\nLokasi Tanah : {{ lokasi_tanah }}\n\nNomor Bukti Kepemilikan Tanah : {{ nomor_bukti_tanah }}\n\nKeperluan Penggunaan Tanah : {{ keperluan_penggunaan }}\n\nSurat keterangan ini dibuat berdasarkan dokumen kepemilikan dan persetujuan pemilik tanah yang telah diberikan.\n\nDemikian surat keterangan ini dibuat agar dapat dipergunakan sebagaimana mestinya.",
+    "aktif": 0,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 14:04:33"
+  },
+  {
+    "id": 9,
+    "layanan_id": 9,
+    "judul": "SURAT KETERANGAN JANDA / DUDA",
+    "isi_template": "Yang bertanda tangan di bawah ini menerangkan bahwa:\n\nNama Lengkap : {{ nama_lengkap }}\n\nNIK : {{ nik }}\n\nTanggal Lahir : {{ tanggal_lahir }}\n\nRT / RW : {{ rt }} / {{ rw }}\n\nNama Pasangan : {{ nama_pasangan }}\n\nStatus : {{ status_janda_duda }}\n\nSebab : {{ sebab }}\n\nBerdasarkan dokumen pendukung yang telah diberikan, yang bersangkutan berstatus janda / duda.\n\nDemikian surat keterangan ini dibuat dengan sebenarnya agar dapat dipergunakan sebagaimana mestinya.",
+    "aktif": 0,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 14:04:33"
+  },
+  {
+    "id": 10,
+    "layanan_id": 10,
+    "judul": "SURAT PERNYATAAN BEDA NAMA",
+    "isi_template": "Saya yang bertanda tangan di bawah ini:\n\nNama : {{ nama_lengkap }}\nNIK : {{ nik }}\nAlamat : {{ alamat }}\nKec. Magelang Utara Kota Magelang\nPekerjaan : {{ pekerjaan }}\n\nMenerangkan bahwa terdapat perbedaan “Nama” pada :\n\nKTP : {{ nama_ktp }}\nNomor : {{ nomor_ktp }}\n\nKK : {{ nama_kk }}\nNomor : {{ nomor_kk }}\n\n{{ dokumen_perbedaan }} : {{ nama_sertifikat }}\nNomor : {{ nomor_sertifikat }}\n\nNama yang benar : {{ nama_yang_benar }}\n\nData tersebut diatas adalah benar nama orang yang sama (satu orang).\n\nDemikian surat pernyataan ini dibuat untuk dipergunakan sebagaimana mestinya dan harap menjadikan maklum.\n\nApabila di kemudian hari ternyata saya melanggar atau pernyataan ini tidak benar maka saya siap bertanggung jawab sesuai hukum yang berlaku tanpa melibatkan pihak manapun.\n\nMagelang, {{ tanggal }}\n\n[[DECLARANT_SIGNATURE_BEGIN]]\nYang membuat pernyataan\nMaterai 10.000\n[[RUANG_TTD_PERNYATAAN]]\n({{ nama_lengkap }})\n[[DECLARANT_SIGNATURE_END]]\n\nMengetahui\n\n[[WITNESS_GRID_BEGIN]]\nKetua RT\nKetua RW\n[[WITNESS_GRID_END]]",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 13:53:18"
+  },
+  {
+    "id": 11,
+    "layanan_id": 11,
+    "judul": "SURAT KETERANGAN USAHA",
+    "isi_template": "Yang bertanda tangan di bawah ini, menerangkan dengan sesungguhnya bahwa :\n\nNama Lengkap : {{ nama_lengkap }} / {{ jenis_kelamin }}\nTempat&Tanggal Lahir / Status : {{ tempat_lahir }}, {{ tanggal_lahir }} / {{ status }}\nKewarganegaraan & Agama : Indonesia / {{ agama }}\nPekerjaan : {{ pekerjaan }}\nTempat Tinggal : {{ alamat }}\n\nKota : {{ kota }}\nBukti Diri : KK/KTP No. {{ nik }}\nKeperluan : Kelengkapan Administrasi Permohonan Pengajuan KUR\nBerlaku Mulai : {{ berlaku_mulai }} s/d {{ berlaku_sampai }}\nKeterangan lain-lain : Bahwa ybs mempunyai usaha \"{{ nama_usaha }}\" kurang lebih selama {{ lama_usaha }} di wilayah RT {{ rt_usaha }} RW {{ rw_usaha }} Kel. {{ nama_kelurahan }} Kec. {{ nama_kecamatan }} Kota Magelang menurut surat pengantar RT RW No. {{ nomor_surat_rt_rw }} Tanggal {{ tanggal_surat_rt_rw }}\n\nDemikian untuk menjadikan maklum bagi yang berkepentingan.\n\nNomor : {{ nomor_surat }}\nTanggal : {{ tanggal }}\n\nMagelang, {{ tanggal }}\n\nPemohon\n{{ nama_lengkap }}\n\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-02 15:09:00"
+  },
+  {
+    "id": 12,
+    "layanan_id": 12,
+    "judul": "SURAT PENGANTAR PERSYARATAN PENDAFTARAN TNI/POLRI",
+    "isi_template": "Yang bertanda tangan di bawah ini menerangkan bahwa:\n\nNama Lengkap : {{ nama_lengkap }}\n\nNIK : {{ nik }}\n\nTanggal Lahir : {{ tanggal_lahir }}\n\nRT / RW : {{ rt }} / {{ rw }}\n\nYang bersangkutan akan mengikuti pendaftaran:\n\nJenis Pendaftaran : {{ jenis_pendaftaran }}\n\nInstansi Tujuan : {{ nama_instansi }}\n\nSurat pengantar ini dibuat untuk melengkapi persyaratan pendaftaran TNI/Polri berdasarkan dokumen yang telah diberikan.\n\nDemikian surat pengantar ini dibuat agar dapat dipergunakan sebagaimana mestinya.",
+    "aktif": 0,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 14:04:33"
+  },
+  {
+    "id": 13,
+    "layanan_id": 13,
+    "judul": "SURAT KETERANGAN PERSYARATAN PEMBETULAN SERTIFIKAT",
+    "isi_template": "Yang bertanda tangan di bawah ini menerangkan bahwa:\n\nNama Lengkap : {{ nama_lengkap }}\n\nNIK : {{ nik }}\n\nTanggal Lahir : {{ tanggal_lahir }}\n\nRT / RW : {{ rt }} / {{ rw }}\n\nNomor Sertifikat : {{ nomor_sertifikat }}\n\nJenis / Keterangan Kesalahan : {{ jenis_kesalahan }}\n\nData yang Seharusnya : {{ data_seharusnya }}\n\nSurat keterangan ini dibuat untuk melengkapi persyaratan pembetulan sertifikat tanah sesuai dengan dokumen pendukung yang telah diberikan.\n\nDemikian surat keterangan ini dibuat agar dapat dipergunakan sebagaimana mestinya.",
+    "aktif": 0,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 14:04:33"
+  },
+  {
+    "id": 14,
+    "layanan_id": 14,
+    "judul": "SURAT KETERANGAN AHLI WARIS",
+    "isi_template": "Yang bertanda tangan dibawah ini :\n\nNama : {{ nama_lurah }}\nJabatan : Lurah {{ nama_kelurahan }}\n\nDengan ini menerangkan bahwa :\n\nNama : {{ nama_almarhum }}\nJenis Kelamin : {{ jenis_kelamin_almarhum }}\nAlamat : {{ alamat_almarhum }}\nKec. Magelang Utara Kota Magelang\n\nNama tersebut diatas adalah benar telah meninggal dunia pada tanggal {{ tanggal_meninggal }} di {{ tempat_meninggal }} menurut Akta Kematian Nomor {{ nomor_akta_kematian }} Tanggal {{ tanggal_akta_kematian }} yang dikeluarkan oleh Dinas Kependudukan dan Pencatatan Sipil Kota Magelang, dan sebagai ahli warisnya adalah :\n\n{{ ahli_waris }}\n\nDemikian Surat Keterangan Ahli Waris ini kami berikan untuk dapat dipergunakan seperlunya.\n\nPara Ahli Waris :\n\n{{ ahli_waris_ttd }}\n\nMagelang, {{ tanggal }}\n\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:59",
+    "updated_at": "2026-11-03 13:47:31"
+  },
+  {
+    "id": 15,
+    "layanan_id": 15,
+    "judul": "SURAT KETERANGAN WALI NIKAH",
+    "isi_template": "Yang bertanda tangan dibawah ini Lurah {{ nama_kelurahan }} Kecamatan Magelang Utara Kota Magelang menerangkan dengan sesungguhnya bahwa:\n\nNama : {{ nama_wali }}\nTempat/Tgl lahir : {{ tempat_lahir_wali }}, {{ tanggal_lahir_wali }}\nAgama : {{ agama_wali }}\nPekerjaan : {{ pekerjaan_wali }}\nTempat tinggal : {{ tempat_tinggal_wali }}\n\nAdalah WALI NIKAH dari seorang perempuan:\n\nNama : {{ nama_calon_mempelai }}\nTempat/Tgl lahir : {{ tempat_lahir_calon }}, {{ tanggal_lahir_calon }}\nAgama : {{ agama_calon }}\nPekerjaan : {{ pekerjaan_calon }}\nTempat tinggal : {{ tempat_tinggal_calon }}\n\nHubungan wali/status terhadap perempuan tsb : {{ hubungan_wali }}\n\nDemikian surat keterangan ini dibuat untuk menjadikan periksa dan dapat dipergunakan seperlunya.\n\nMagelang, {{ tanggal }}\n\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}",
+    "aktif": 1,
+    "created_at": "2026-09-10 00:58:00",
+    "updated_at": "2026-10-20 09:13:59"
+  },
+  {
+    "id": 16,
+    "layanan_id": 16,
+    "judul": "SURAT KETERANGAN WALI HAKIM",
+    "isi_template": "Yang bertanda tangan dibawah ini Lurah {{ nama_kelurahan }} Kec. Magelang Utara Kota Magelang menerangkan dengan sesungguhnya :\n\nI.\n1. Nama Lengkap dan aliasnya : {{ nama_calon_wanita }}\n2. Binti : {{ binti }}\n3. Umur : {{ umur_wanita }}\n4. Agama : {{ agama_wanita }}\n5. Pekerjaan : {{ pekerjaan_wanita }}\n6. Tempat Tinggal : {{ tempat_tinggal_wanita }}\n\nAkan melangsungkan pernikahan besuk pada tanggal {{ tanggal_pernikahan }} dengan seorang laki-laki :\n\nII.\n1. Nama Lengkap dan aliasnya : {{ nama_calon_pria }}\n2. Bin : {{ bin }}\n3. Umur : {{ umur_pria }}\n4. Agama : {{ agama_pria }}\n5. Pekerjaan : {{ pekerjaan_pria }}\n6. Tempat Tinggal : {{ tempat_tinggal_pria }}\n\nDengan wali hakim dikarenakan / disebabkan : {{ alasan_wali_hakim }}\n\nDemikian surat keterangan ini dibuat agar menjadikan maklum dan dipergunakan seperlunya.\n\nMagelang, {{ tanggal }}\n\nMempelai Perempuan\n{{ nama_calon_wanita }}\n\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}",
+    "aktif": 1,
+    "created_at": "2026-10-20 09:13:59",
+    "updated_at": "2026-10-20 09:13:59"
+  }
+]

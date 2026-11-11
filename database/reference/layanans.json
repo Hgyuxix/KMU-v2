@@ -1,0 +1,162 @@
+[
+  {
+    "id": 1,
+    "nama": "Surat Keterangan Tidak Mampu (SKTM/PIP/KIS)",
+    "deskripsi": "Layanan surat keterangan tidak mampu untuk kebutuhan SKTM/PIP/KIS.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-15 15:47:11",
+    "alur_tte": "lurah_dan_camat"
+  },
+  {
+    "id": 2,
+    "nama": "Surat Pernyataan Belum Menikah",
+    "deskripsi": "Surat Pernyataan belum menikah.",
+    "tte": 0,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-20 14:55:44",
+    "alur_tte": "tanpa_tte"
+  },
+  {
+    "id": 3,
+    "nama": "Surat Keterangan Domisili",
+    "deskripsi": "Surat keterangan domisili untuk sekolah, kredit, atau usaha.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-09-10 00:57:58",
+    "alur_tte": "lurah_saja"
+  },
+  {
+    "id": 4,
+    "nama": "Surat Pengantar Permohonan Cerai",
+    "deskripsi": "Surat pengantar permohonan cerai.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-15 15:47:12",
+    "alur_tte": "lurah_dan_camat"
+  },
+  {
+    "id": 5,
+    "nama": "Santunan Kematian",
+    "deskripsi": "Layanan administrasi santunan kematian.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-09-10 00:57:58",
+    "alur_tte": "lurah_saja"
+  },
+  {
+    "id": 6,
+    "nama": "Surat Kuasa Pengambilan Pensiun",
+    "deskripsi": "Surat kuasa untuk pengambilan pensiun.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-15 15:47:12",
+    "alur_tte": "lurah_dan_camat"
+  },
+  {
+    "id": 7,
+    "nama": "Surat Keterangan Penghasilan Orang Tua",
+    "deskripsi": "Surat keterangan penghasilan orang tua.",
+    "tte": 0,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-20 14:55:44",
+    "alur_tte": "tanpa_tte"
+  },
+  {
+    "id": 8,
+    "nama": "Surat Keterangan Izin Penggunaan Tanah",
+    "deskripsi": "Surat keterangan izin penggunaan tanah.",
+    "tte": 0,
+    "aktif": 0,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-20 14:55:44",
+    "alur_tte": "lurah_saja"
+  },
+  {
+    "id": 9,
+    "nama": "Surat Keterangan Janda/Duda",
+    "deskripsi": "Surat keterangan janda atau duda.",
+    "tte": 0,
+    "aktif": 0,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-20 14:55:44",
+    "alur_tte": "lurah_saja"
+  },
+  {
+    "id": 10,
+    "nama": "Surat Keterangan Beda Nama (Satu Orang yang Sama)",
+    "deskripsi": "Surat keterangan bahwa dua nama merupakan satu orang yang sama.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-15 15:47:12",
+    "alur_tte": "lurah_dan_camat"
+  },
+  {
+    "id": 11,
+    "nama": "Surat Keterangan Usaha",
+    "deskripsi": "Surat keterangan usaha.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-09-10 00:57:58",
+    "alur_tte": "lurah_saja"
+  },
+  {
+    "id": 12,
+    "nama": "Surat Pengantar Persyaratan Pendaftaran TNI/Polri",
+    "deskripsi": "Surat pengantar untuk persyaratan pendaftaran TNI/Polri.",
+    "tte": 0,
+    "aktif": 0,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-20 14:55:44",
+    "alur_tte": "lurah_saja"
+  },
+  {
+    "id": 13,
+    "nama": "Surat Keterangan Persyaratan Pembetulan Sertifikat",
+    "deskripsi": "Surat keterangan persyaratan pembetulan sertifikat.",
+    "tte": 0,
+    "aktif": 0,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-20 14:55:44",
+    "alur_tte": "lurah_saja"
+  },
+  {
+    "id": 14,
+    "nama": "Surat Keterangan Ahli Waris",
+    "deskripsi": "Surat keterangan ahli waris.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-15 15:47:12",
+    "alur_tte": "lurah_dan_camat"
+  },
+  {
+    "id": 15,
+    "nama": "Surat Keterangan Wali Nikah",
+    "deskripsi": "Surat keterangan wali nikah.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-09-10 00:57:58",
+    "updated_at": "2026-10-15 15:47:12",
+    "alur_tte": "lurah_saja"
+  },
+  {
+    "id": 16,
+    "nama": "Surat Keterangan Wali Hakim",
+    "deskripsi": "Surat keterangan wali hakim.",
+    "tte": 1,
+    "aktif": 1,
+    "created_at": "2026-10-15 15:47:12",
+    "updated_at": "2026-10-15 15:47:12",
+    "alur_tte": "lurah_saja"
+  }
+]

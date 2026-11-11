@@ -28,6 +28,19 @@ Konfigurasi juga membaca `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`, `F
 
 `config/database.php` memakai SQLite dan `database/database.sqlite` sebagai default. [compose.yaml](../compose.yaml) memasang volume `kmu_db_data` pada `/var/lib/kmu-db`, tetapi tidak menetapkan `DB_DATABASE` ke path tersebut. Dengan konfigurasi default, jangan menganggap volume bernama itu menyimpan file SQLite aplikasi. Pengelola harus memilih database/path yang persisten secara eksplisit sebelum menggunakan Compose untuk deployment.
 
+## Provisioning instalasi baru
+
+Urutan berikut ditujukan untuk membuat instalasi produksi dari database kosong. Perintah migrasi dijalankan secara eksplisit oleh pengelola; tidak ada migration atau seeder otomatis saat startup.
+
+1. Siapkan source dan konfigurasi lingkungan produksi sesuai bagian [Konfigurasi lingkungan](#konfigurasi-lingkungan), termasuk database persisten dan rahasia.
+2. Pengelola menjalankan migration yang telah ditinjau pada database target, misalnya `php artisan migrate --force`.
+3. Setelah empat tabel referensi kosong, pengelola menjalankan `php artisan kmu:muat-data-referensi`. Command membaca empat file JSON di `database/reference/` dan hanya mengisi `kelurahans`, `layanans`, `persyaratans`, serta `template_surats`. File referensi berasal dari salinan volume pengembangan (`dev-copy.sqlite`); jangan jalankan command jika salah satu tabel sudah berisi data.
+4. Jalankan `php artisan kmu:buat-admin` secara interaktif. Password dimasukkan tersembunyi, dikonfirmasi, dan minimal 12 karakter. Command membuat akun ber-role `admin`; password tidak dicetak.
+5. Admin membuat akun pengguna lain melalui manajemen pengguna di aplikasi.
+6. Lakukan smoke test yang disetujui pengelola: login admin, akses manajemen pengguna, alur permohonan yang relevan, dan pembacaan template/dokumen pada lingkungan target.
+
+Jangan menyalin data pejabat/NIP ke file referensi sebelum isi sumber kelurahan ditinjau dan disetujui. File JSON referensi tidak berisi data pengguna, permohonan, dokumen, atau audit. Template layanan 7 tetap memakai urutan lama sampai pihak kecamatan memutuskan perubahan.
+
 ## Perintah dan perilaku startup yang ada di repo
 
 Perintah Compose yang didefinisikan:
@@ -69,7 +82,7 @@ Repo tidak mendefinisikan mekanisme, jadwal, retensi, enkripsi, atau tool backup
 
 ## Queue dan scheduler
 
-Konfigurasi queue default adalah `database`, tetapi pencarian pada kode aplikasi tidak menemukan job `ShouldQueue` atau pemanggilan dispatch. Tidak ditemukan task scheduler; `routes/console.php` hanya mendefinisikan command `inspire`. Berdasarkan kode saat ini tidak ada worker queue atau cron scheduler khusus aplikasi yang perlu dijalankan. Tinjau ulang apabila fitur/aset baru menambahkan job atau task terjadwal.
+Konfigurasi queue default adalah `database`, tetapi pencarian pada kode aplikasi tidak menemukan job `ShouldQueue` atau pemanggilan dispatch. Tidak ditemukan task scheduler; `routes/console.php` mendefinisikan command `inspire`, sedangkan command provisioning didaftarkan terpisah. Berdasarkan kode saat ini tidak ada worker queue atau cron scheduler khusus aplikasi yang perlu dijalankan. Tinjau ulang apabila fitur/aset baru menambahkan job atau task terjadwal.
 
 ## Perlu diputuskan pengelola infrastruktur
 
