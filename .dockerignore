@@ -10,3 +10,4 @@ storage/framework/sessions/*
 storage/framework/views/*
 storage/logs/*.log
 .phpunit.result.cache
+storage/app/private/
