@@ -12,11 +12,11 @@ Jumlah field form di bawah menghitung field tambahan pada `config/surat.php`; id
 |---:|---|---|---|---|---|---|---|
 | 1 | Surat Keterangan Tidak Mampu (SKTM/PIP/KIS) | `lurah_dan_camat` | OK, 11 field (1 opsional) | 4 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Sumber ditemukan | TTE Lurah + Camat |
 | 2 | Surat Pernyataan Belum Menikah | `tanpa_tte` | OK, 9 field | 3 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Sumber ditemukan | Blok tanda tangan pemohon dan grid 4 saksi |
-| 3 | Surat Keterangan Domisili | `lurah_saja` | 2 field; `keperluan` wajib tidak dipakai template | 3 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Tidak ada yang tanpa sumber | TTE Lurah |
-| 4 | Surat Pengantar Permohonan Cerai | `lurah_dan_camat` | 11 field; `alasan_perceraian` wajib tidak dipakai template | 7 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Tidak ada yang tanpa sumber | TTE Lurah + Camat |
-| 5 | Santunan Kematian | `lurah_saja` | 15 field; `hubungan_ahli_waris` wajib tidak dipakai template | 7 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Tidak ada yang tanpa sumber | TTE Lurah |
+| 3 | Surat Keterangan Domisili | `lurah_saja` | 1 field (`alamat_domisili`) | 3 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Tidak ada yang tanpa sumber | TTE Lurah |
+| 4 | Surat Pengantar Permohonan Cerai | `lurah_dan_camat` | 10 field | 7 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Tidak ada yang tanpa sumber | TTE Lurah + Camat |
+| 5 | Santunan Kematian | `lurah_saja` | 14 field | 7 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Tidak ada yang tanpa sumber | TTE Lurah |
 | 6 | Surat Kuasa Pengambilan Pensiun | `lurah_dan_camat` | OK, 12 field | 6 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Sumber ditemukan | TTE Lurah + Camat |
-| 7 | Surat Keterangan Penghasilan Orang Tua | `tanpa_tte` | OK, 9 field | 5 aktif; TTD warga: tidak | Aktif; **beda urutan** dengan seeder | Sumber ditemukan | Blok tanda tangan pemohon |
+| 7 | Surat Keterangan Penghasilan Orang Tua | `tanpa_tte` | OK, 9 field | 5 aktif; TTD warga: tidak | Aktif; reference dan seeder sama | Sumber ditemukan | Blok registrasi di atas tanda tangan pemohon |
 | 10 | Surat Keterangan Beda Nama (Satu Orang yang Sama) | `lurah_dan_camat` | OK, 7 field (3 opsional) | 4 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Sumber ditemukan; alias ditangani | Blok pemohon, grid saksi, dan TTE Lurah + Camat |
 | 11 | Surat Keterangan Usaha | `lurah_saja` | OK, 16 field | 4 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Sumber ditemukan; `lama_usaha` dihitung otomatis | TTE Lurah |
 | 14 | Surat Keterangan Ahli Waris | `lurah_dan_camat` | OK, 8 field | 5 aktif; TTD warga: tidak | Aktif; sama dengan seeder | Sumber ditemukan; alias ditangani | Tabel ahli waris, baris tanda tangan ahli waris, dan TTE Lurah + Camat |
@@ -34,25 +34,22 @@ Jumlah field form di bawah menghitung field tambahan pada `config/surat.php`; id
   - Layanan 14: `nomor_akta_kematian` dari `nomor_surat_kematian`, dan `tanggal_akta_kematian` dari `tanggal_surat_kematian`.
   - Layanan 15: `tempat_tinggal_wali` dari `alamat_wali`, dan `tempat_tinggal_calon` dari `alamat_calon`.
   - Layanan 16: placeholder berakhiran `_pria`/`_wanita`, `bin`, `binti`, dan `tempat_tinggal_*` dipetakan dari field form berakhiran `_laki`/`_perempuan`, `nama_ayah_calon*`, dan `alamat_calon_*`.
-- Pada layanan 10, `no_kk` tersedia di form umum dan diwajibkan untuk layanan tersebut. Generator memberi string kosong jika nilai itu tidak ada pada rekaman lama; hal itu dapat menghasilkan nomor KK kosong walaupun placeholder sudah terganti.
+- Pada layanan 10, `no_kk` wajib untuk permohonan baru dan revisi. Permohonan lama tanpa nomor KK ditolak saat approval Kasi dan cetak final dengan pesan untuk dikembalikan ke FO; FO dapat melengkapinya melalui form revisi.
 - Token `[[...]]` pada template bukan field form. Preview menafsirkan token blok tanda tangan/pernyataan dan saksi; layanan 14 membangun tabel dan baris tanda tangan dari data ahli waris.
 
 ## Perbandingan template dengan seeder
 
-Setelah normalisasi whitespace, layanan aktif **1, 2, 3, 4, 5, 6, 10, 11, 14, 15, dan 16 sama** dengan template pada seeder. **Layanan 7 berbeda** hanya pada posisi blok registrasi berikut:
+Setelah normalisasi whitespace, template referensi pada `database/reference/template_surats.json` untuk layanan aktif **1, 2, 3, 4, 5, 6, 7, 10, 11, 14, 15, dan 16 sama** dengan template pada seeder. Untuk layanan 7, blok “Tercatat di registrasi Kelurahan” dan nomor/tanggal sekarang berada **di atas** blok tanda tangan pemohon.
 
-- `dev-copy.sqlite` (sumber audit): blok “Tercatat di registrasi Kelurahan” dan nomor/tanggal berada **setelah** blok tanda tangan pemohon — urutan lama.
-- `TemplateSuratSeeder.php` di worktree saat audit: blok registrasi dipindah **sebelum** blok tanda tangan pemohon — urutan baru.
+Database SQLite tidak diubah dan seeder tidak dijalankan. Karena itu `dev-copy.sqlite` yang dipakai sebagai sumber audit tetap merupakan snapshot urutan lama dan bukan bukti bahwa database operasional sudah disinkronkan.
 
 Template untuk layanan **8, 9, 12, dan 13 hanya ada di dev-copy**; keempatnya nonaktif dan template-nya juga nonaktif. Tidak ada template seeder yang tidak ditemukan di dev-copy.
 
 ## Temuan, diurutkan menurut dampak pada surat tercetak
 
-1. **Layanan 4 — alasan perceraian wajib tidak tercetak.** Form mewajibkan `alasan_perceraian`, tetapi template aktif tidak memuat placeholder itu. Surat pengantar dapat kehilangan alasan yang dimasukkan pemohon.
-2. **Layanan 5 — hubungan ahli waris wajib tidak tercetak.** Form mewajibkan `hubungan_ahli_waris`, tetapi template aktif tidak memakainya; hubungan pemohon dengan almarhum/almarhumah tidak tampak di surat.
-3. **Layanan 3 — keperluan wajib tidak tercetak.** Form mewajibkan `keperluan`, tetapi template aktif tidak memakainya; tujuan penggunaan surat tidak dicantumkan.
-4. **Layanan 7 — perbedaan urutan template.** Salinan DB yang menjadi sumber audit memakai urutan lama, sedangkan seeder saat ini memakai urutan baru. Cetakan dari kedua sumber akan menempatkan keterangan registrasi pada posisi berbeda.
-5. **Layanan 10 — nomor KK dapat kosong pada data lama.** Placeholder memiliki sumber (`no_kk`), dan field diwajibkan untuk permohonan baru layanan 10; generator tetap mengganti nilai kosong menjadi string kosong untuk rekaman lama tanpa nomor KK.
+1. **Selesai — layanan 3, 4, dan 5.** Field yang tidak dipakai template telah dihapus dari config/form sehingga tidak lagi divalidasi atau ditampilkan. Sisa field layanan 3 adalah `alamat_domisili`. Key lama dalam `data_surat` tetap dapat dibaca; tidak ada migrasi atau penghapusan data.
+2. **Selesai — layanan 7.** Posisi blok registrasi di seeder dan file reference sudah disamakan: di atas tanda tangan pemohon. Database tidak disentuh.
+3. **Selesai — layanan 10.** Permohonan lama tanpa `no_kk` tidak dapat dicetak final atau disetujui Kasi sebelum dikembalikan ke FO; revisi mewajibkan KK agar FO dapat melengkapi data.
 
 ### `DummySuratPrintTest`
 
@@ -62,8 +59,6 @@ Skenario (b) di test membentuk payload memakai default yang sama dengan aturan s
 
 Hasil pengujian ulang skenario field wajib: tidak ada placeholder bocor pada layanan aktif 1, 2, 3, 4, 5, 6, 7, 10, 11, 14, 15, dan 16 (termasuk kedua alur layanan 3 dan 14). Tidak ditemukan kebocoran nyata dari field opsional yang kosong pada hasil render ini.
 
-## Pertanyaan terbuka
+## Perubahan test terkait
 
-- Apakah `alasan_perceraian`, `hubungan_ahli_waris`, dan `keperluan` memang harus tercetak pada template masing-masing, atau ada alasan kebijakan untuk mengumpulkannya tanpa mencetak?
-- Untuk layanan 7, urutan mana yang disetujui sebagai redaksi final: urutan di DB salinan volume atau urutan baru pada seeder?
-- Untuk permohonan layanan 10 lama yang tidak memiliki `no_kk`, apakah nomor KK harus diwajibkan sebelum surat dapat dicetak, atau boleh tetap kosong?
+Test pengelompokan layanan 4/5 ditulis ulang untuk memeriksa field dan grup yang tersisa. Test layanan 3 ditulis ulang untuk memastikan hanya `alamat_domisili` yang tampil serta key `keperluan` dari data lama masih terbaca. Test guard layanan 10 mencakup data lama tanpa KK, data dengan KK, alur revisi FO, dan layanan lain yang tetap boleh tanpa KK.

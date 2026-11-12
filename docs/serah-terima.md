@@ -44,7 +44,12 @@ Urutan berikut ditujukan untuk membuat instalasi produksi dari database kosong. 
 
 ### Slot scan tanda tangan warga
 
-Database yang sudah berjalan perlu menjalankan [patch SQL slot TTD](../database/patches/2026-11-slot-ttd.sql) satu kali setelah ditinjau dan dicadangkan. Skrip menambahkan slot untuk layanan 2, 10, dan 14 hanya jika kombinasi layanan/nama belum ada, serta mengaktifkan `butuh_ttd_warga` untuk persyaratan ID 113 pada layanan 7. Skrip dapat dijalankan ulang; jangan menjalankannya pada database produksi tanpa prosedur perubahan yang disetujui. Instalasi baru **tidak** perlu menjalankan patch ini karena perubahan sudah ada di `database/reference/persyaratans.json` yang dimuat saat provisioning.
+Database yang sudah berjalan menggunakan dua patch SQL setelah ditinjau dan dicadangkan:
+
+- [Patch slot TTD](../database/patches/2026-11-slot-ttd.sql) menambahkan slot untuk layanan 2, 10, dan 14 jika kombinasi layanan/nama belum ada, serta mengaktifkan `butuh_ttd_warga` untuk persyaratan ID 113 pada layanan 7.
+- [Patch template layanan 7](../database/patches/2026-11-template-layanan7.sql) memindahkan blok registrasi Kelurahan ke atas tanda tangan pemohon, hanya jika isi template masih persis dengan teks lama.
+
+Kedua patch hanya untuk database yang sudah berjalan; instalasi baru **tidak** perlu menjalankannya karena konfigurasi persyaratan tersedia di `database/reference/persyaratans.json` dan urutan template baru tersedia di `database/reference/template_surats.json` untuk provisioning. Patch tidak dijalankan sebagai bagian dari perubahan ini. Jalankan pada database operasional hanya dengan prosedur perubahan yang disetujui.
 
 Tombol **“Bubuhkan TTE”** saat ini masih simulasi persetujuan/alur aplikasi, bukan tanda tangan elektronik atau integrasi BSrE. Perlakukan sebagai simulasi sampai integrasi BSrE benar-benar dipasang dan diverifikasi.
 
@@ -126,5 +131,5 @@ Hal berikut tidak dapat ditentukan dari repo:
 Ringkasan ini mengacu pada [penerimaan.md](./penerimaan.md) dan [audit-layanan.md](./audit-layanan.md); status test di dokumen penerimaan adalah hasil yang tercatat pada dokumen tersebut, bukan hasil run baru.
 
 - **Penerimaan:** migrasi diuji pada SQLite in-memory, belum otomatis pada salinan database file terisolasi. Sejumlah kriteria R2–R5 hanya terbukti sebagian: perilaku TTD warga belum aktif pada data volume (flag `butuh_ttd_warga` tercatat 0 baris); cakupan uji historis, kombinasi tahap/alur dan permukaan UI tracker belum lengkap; uji batas query hanya pada dashboard; dan uji permohonan ditolak tidak mencakup semua permukaan dalam satu test. Dokumen juga mencatat permohonan ditolak tidak masuk filter “Sudah saya tangani” dan QR preview belum membatasi ke penerbitan aktif. Aturan pencabutan per `alur_tte` tercatat di bagian [Aturan pencabutan surat](#aturan-pencabutan-surat).
-- **Audit layanan/template:** audit template memakai `dev-copy.sqlite` dan bukan pemeriksaan langsung database produksi. Field wajib `keperluan` layanan 3, `alasan_perceraian` layanan 4, dan `hubungan_ahli_waris` layanan 5 tidak dicetak; urutan template layanan 7 berbeda antara salinan DB audit dan seeder; dan data lama layanan 10 dapat menghasilkan nomor KK kosong. Seeder template bukan sumber kebenaran template produksi.
+- **Audit layanan/template:** tindak lanjut R11 selesai di config/form, seeder, reference template, dan guard layanan 10. Field layanan 3/4/5 yang tidak dicetak dihapus dari form (sisa layanan 3: `alamat_domisili`); data lama tetap dibaca tanpa migrasi. Blok registrasi layanan 7 sudah ditempatkan di atas tanda tangan pada seeder dan reference. Layanan 10 tanpa KK kini ditolak saat cetak final dan approval Kasi, serta bisa dilengkapi FO lewat revisi. Audit ini tetap memakai snapshot `dev-copy.sqlite`; tidak ada database yang diubah dan seeder tidak dijalankan.
 - **Uji render dummy:** test placeholder aktif menjalankan semua layanan aktif dengan payload lengkap dan payload field wajib sesuai aturan validasi; dokumen audit mencatat tidak ada placeholder bocor pada run pengujian tersebut. Itu tidak menyelesaikan temuan konten wajib yang tidak dicetak di atas.
