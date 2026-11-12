@@ -96,26 +96,37 @@ class FormClarityGroupHelpRenderingTest extends TestCase
         }
     }
 
-    public function test_service_four_groups_pemohon_pasangan_and_alasan_perceraian(): void
+    public function test_service_four_keeps_remaining_pemohon_and_pasangan_grouping(): void
     {
         $fields = config('surat.4');
         $this->assertSame('Data Pemohon (tambahan)', $fields['jenis_kelamin']['group']);
         $this->assertSame('Data Pemohon (tambahan)', $fields['kota']['group']);
         $this->assertSame('Data Pasangan', $fields['nama_pasangan']['group']);
-        $this->assertSame('Alasan Perceraian', $fields['alasan_perceraian']['group']);
-
         $this->assertNotEmpty($fields['nama_pasangan']['help']);
-        $this->assertNotEmpty($fields['alasan_perceraian']['help']);
+        $this->assertArrayNotHasKey('alasan_perceraian', $fields);
     }
 
-    public function test_service_five_groups_pemohon_vs_almarhum(): void
+    public function test_service_five_groups_deceased_data_without_removed_relationship_field(): void
     {
         $fields = config('surat.5');
         $this->assertSame('Data Pemohon (tambahan)', $fields['jenis_kelamin']['group']);
         $this->assertSame('Data Pemohon (tambahan)', $fields['kota']['group']);
         $this->assertSame('Data Almarhum / Almarhumah', $fields['nama_almarhum']['group']);
         $this->assertSame('Data Almarhum / Almarhumah', $fields['tanggal_meninggal']['group']);
-        $this->assertSame('Data Almarhum / Almarhumah', $fields['hubungan_ahli_waris']['group']);
+        $this->assertArrayNotHasKey('hubungan_ahli_waris', $fields);
+    }
+
+    public function test_removed_service_fields_remain_readable_in_legacy_data(): void
+    {
+        foreach ([
+            [3, 'keperluan', 'Keperluan lama'],
+            [4, 'alasan_perceraian', 'Alasan lama'],
+            [5, 'hubungan_ahli_waris', 'Hubungan lama'],
+        ] as [$serviceId, $field, $value]) {
+            $permohonan = $this->makePermohonan($serviceId, [$field => $value]);
+
+            $this->assertSame($value, $permohonan->data_surat[$field]);
+        }
     }
 
     public function test_service_six_groups_penerima_kuasa_vs_pemberi_kuasa(): void
@@ -164,12 +175,17 @@ class FormClarityGroupHelpRenderingTest extends TestCase
         }
     }
 
-    public function test_service_without_groups_does_not_render_group_box_and_renders_fields_once(): void
+    public function test_service_three_renders_remaining_field_and_preserves_legacy_data(): void
     {
         $this->withoutVite();
         $layanan = $this->makeLayanan(3);
         $fields = config('surat.3');
-        $permohonan = $this->makePermohonan(3, ['alamat_domisili' => 'Jalan Uji', 'keperluan' => 'Keperluan Uji']);
+        $permohonan = $this->makePermohonan(3, [
+            'alamat_domisili' => 'Jalan Uji',
+            'keperluan' => 'Keperluan lama',
+        ]);
+        $this->assertSame(['alamat_domisili'], array_keys($fields));
+        $this->assertSame('Keperluan lama', $permohonan->data_surat['keperluan']);
 
         $createHtml = view('permohonan.create', [
             'layanan' => $layanan,
@@ -191,6 +207,7 @@ class FormClarityGroupHelpRenderingTest extends TestCase
 
         foreach ([$createHtml, $editHtml] as $html) {
             $this->assertStringNotContainsString('class="form-field-group"', $html);
+            $this->assertStringNotContainsString('name="data_surat[keperluan]"', $html);
             foreach (array_keys($fields) as $field) {
                 $this->assertSame(1, $this->countControlOccurrences($html, "data_surat[{$field}]"));
             }

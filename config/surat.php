@@ -163,10 +163,6 @@ return [
             'type' => 'textarea',
         ],
 
-        'keperluan' => [
-            'label' => 'Keperluan',
-            'type' => 'textarea',
-        ],
     ],
 
     /*
@@ -264,12 +260,6 @@ return [
             'help' => 'Nama lengkap suami atau istri yang bersangkutan.',
         ],
 
-        'alasan_perceraian' => [
-            'group' => 'Alasan Perceraian',
-            'label' => 'Alasan Perceraian',
-            'type' => 'textarea',
-            'help' => 'Uraikan alasan pokok pengajuan permohonan cerai.',
-        ],
     ],
 
     /*
@@ -395,12 +385,6 @@ return [
             'help' => 'Tanggal meninggalnya almarhum/almarhumah.',
         ],
 
-        'hubungan_ahli_waris' => [
-            'group' => 'Data Almarhum / Almarhumah',
-            'label' => 'Hubungan dengan Almarhum / Almarhumah',
-            'type' => 'text',
-            'help' => 'Hubungan kekerabatan pemohon dengan almarhum/almarhumah (contoh: Anak Kandung, Suami, Istri).',
-        ],
     ],
 
     /*
