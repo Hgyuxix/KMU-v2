@@ -24,6 +24,12 @@ class PencabutanSuratService
             'Permohonan yang ditolak tidak dapat diajukan pencabutan.'
         );
 
+        abort_if(
+            $penerbitan->permohonan?->layanan?->alur_tte === 'tanpa_tte',
+            403,
+            'Pencabutan tidak tersedia untuk layanan tanpa TTE.'
+        );
+
         // Validasi: penerbitan harus status aktif.
         if (!$penerbitan->isAktif()) {
             throw ValidationException::withMessages([
@@ -93,6 +99,12 @@ class PencabutanSuratService
      */
     public function konfirmasiPencabutan(PencabutanSurat $pencabutan, User $pejabat, string $hasil, string $catatan): PencabutanSurat
     {
+        abort_unless(
+            $this->canConfirmPencabutan($pencabutan, $pejabat),
+            403,
+            'Hanya Lurah kelurahan terkait atau Camat yang berwenang mengonfirmasi pencabutan untuk alur ini.'
+        );
+
         // Validasi hasil hanya boleh 'salah' atau 'tidak_salah'
         if (!in_array($hasil, ['salah', 'tidak_salah'], true)) {
             throw ValidationException::withMessages([
@@ -106,13 +118,6 @@ class PencabutanSuratService
                 'pencabutan' => 'Pencabutan hanya dapat dikonfirmasi jika masih dalam status menunggu konfirmasi.',
             ]);
         }
-
-        // Validasi wewenang pejabat: pakai role yang sudah ada di config
-        abort_unless(
-            in_array($pejabat->role, config('pencabutan.pejabat_roles', []), true),
-            403,
-            'Hanya pejabat berwenang yang dapat mengonfirmasi pencabutan.'
-        );
 
         $penerbitan = $pencabutan->penerbitanSurat;
         $statusSebelumPenerbitan = $penerbitan->status;
@@ -168,5 +173,22 @@ class PencabutanSuratService
         }
 
         return $pencabutan->fresh();
+    }
+
+    public function canConfirmPencabutan(PencabutanSurat $pencabutan, User $user): bool
+    {
+        $permohonan = $pencabutan->penerbitanSurat?->permohonan;
+        $alurTte = $permohonan?->layanan?->alur_tte;
+        $sameKelurahan = $permohonan !== null
+            && $user->kelurahan_id !== null
+            && (int) $user->kelurahan_id === (int) $permohonan->kelurahan_id;
+
+        return match ($alurTte) {
+            'lurah_saja' => $user->role === 'lurah' && $sameKelurahan,
+            'lurah_dan_camat' => ($user->role === 'lurah' && $sameKelurahan)
+                || ($user->role === 'camat'
+                    && ($user->kelurahan_id === null || $sameKelurahan)),
+            default => false,
+        };
     }
 }

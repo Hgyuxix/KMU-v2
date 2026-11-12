@@ -34,22 +34,27 @@ class PencabutanKonfirmasiTest extends TestCase
         return Kelurahan::create(['nama' => $nama]);
     }
 
-    private function layanan(Kelurahan $kelurahan, string $nama = 'Layanan Pencabutan'): Layanan
+    private function layanan(
+        Kelurahan $kelurahan,
+        string $nama = 'Layanan Pencabutan',
+        string $alurTte = 'lurah_saja'
+    ): Layanan
     {
         return Layanan::create([
             'nama' => $nama,
             'aktif' => true,
-            'alur_tte' => 'lurah_saja',
+            'alur_tte' => $alurTte,
         ]);
     }
 
-    private function pejabatUser(): User
+    private function pejabatUser(?Kelurahan $kelurahan = null, string $role = 'lurah'): User
     {
         return User::create([
             'name' => 'Pejabat Test',
-            'email' => 'pejabat@example.com',
+            'email' => 'pejabat-' . uniqid() . '@example.com',
             'password' => bcrypt('password'),
-            'role' => 'kasi_pemerintahan',
+            'role' => $role,
+            'kelurahan_id' => $kelurahan?->id,
             'is_active' => true,
         ]);
     }
@@ -115,7 +120,7 @@ class PencabutanKonfirmasiTest extends TestCase
         ]);
     }
 
-    public function test_pejabat_berwenang_konfirmasi_salah_penerbitan_dicabut(): void
+    public function test_lurah_kelurahan_terkait_dapat_konfirmasi_salah_penerbitan_dicabut(): void
     {
         $kelurahan = $this->kelurahan('Kelurahan Konfirmasi');
         $layanan = $this->layanan($kelurahan);
@@ -124,7 +129,7 @@ class PencabutanKonfirmasiTest extends TestCase
         $penerbitan->update(['status' => 'suspend']);
         $user = $this->foUser($kelurahan);
         $pencabutan = $this->createPencabutanMenunggu($penerbitan, $user);
-        $pejabat = $this->pejabatUser();
+        $pejabat = $this->pejabatUser($kelurahan);
 
         $response = $this->actingAs($pejabat)
             ->post(route('pencabutan.konfirmasi', $pencabutan), [
@@ -151,7 +156,7 @@ class PencabutanKonfirmasiTest extends TestCase
         ]);
     }
 
-    public function test_pejabat_berwenang_konfirmasi_tidak_salah_penerbitan_kembali_aktif(): void
+    public function test_lurah_kelurahan_terkait_dapat_konfirmasi_tidak_salah_penerbitan_kembali_aktif(): void
     {
         $kelurahan = $this->kelurahan('Kelurahan Konfirmasi 2');
         $layanan = $this->layanan($kelurahan, 'Layanan Konfirmasi 2');
@@ -160,7 +165,7 @@ class PencabutanKonfirmasiTest extends TestCase
         $penerbitan->update(['status' => 'suspend']);
         $user = $this->foUser($kelurahan);
         $pencabutan = $this->createPencabutanMenunggu($penerbitan, $user);
-        $pejabat = $this->pejabatUser();
+        $pejabat = $this->pejabatUser($kelurahan);
 
         $response = $this->actingAs($pejabat)
             ->post(route('pencabutan.konfirmasi', $pencabutan), [
@@ -214,6 +219,155 @@ class PencabutanKonfirmasiTest extends TestCase
         $this->assertSame('suspend', $penerbitan->fresh()->status);
     }
 
+    public function test_camat_dapat_mengonfirmasi_alur_lurah_dan_camat(): void
+    {
+        $kelurahan = $this->kelurahan('Kelurahan Camat');
+        $layanan = $this->layanan($kelurahan, 'Layanan Lurah dan Camat', 'lurah_dan_camat');
+        $permohonan = $this->permohonan($layanan, $kelurahan, '470/0010/KMU/2026');
+        $penerbitan = $this->penerbitanAktif($permohonan, '470/0010/KMU/2026');
+        $penerbitan->update(['status' => 'suspend']);
+        $pencabutan = $this->createPencabutanMenunggu($penerbitan, $this->foUser($kelurahan));
+        $camat = $this->pejabatUser(null, 'camat');
+
+        $this->actingAs($camat)
+            ->post(route('pencabutan.konfirmasi', $pencabutan), [
+                '_token' => 'test-token',
+                'hasil' => 'tidak_salah',
+                'catatan' => 'Dikonfirmasi oleh Camat.',
+            ])
+            ->assertRedirect(route('workflow.index'));
+
+        $this->assertSame('tidak_salah', $pencabutan->fresh()->status);
+        $this->assertSame('aktif', $penerbitan->fresh()->status);
+    }
+
+    public function test_lurah_dari_kelurahan_lain_ditolak_mengonfirmasi(): void
+    {
+        $kelurahanPermohonan = $this->kelurahan('Kelurahan Pemohon');
+        $kelurahanPejabat = $this->kelurahan('Kelurahan Lurah Lain');
+        $layanan = $this->layanan($kelurahanPermohonan);
+        $permohonan = $this->permohonan($layanan, $kelurahanPermohonan, '470/0011/KMU/2026');
+        $penerbitan = $this->penerbitanAktif($permohonan, '470/0011/KMU/2026');
+        $penerbitan->update(['status' => 'suspend']);
+        $pencabutan = $this->createPencabutanMenunggu($penerbitan, $this->foUser($kelurahanPermohonan));
+        $lurahLain = $this->pejabatUser($kelurahanPejabat);
+
+        $this->actingAs($lurahLain)
+            ->post(route('pencabutan.konfirmasi', $pencabutan), [
+                '_token' => 'test-token',
+                'hasil' => 'salah',
+                'catatan' => 'Tidak berwenang.',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('menunggu_konfirmasi', $pencabutan->fresh()->status);
+        $this->assertSame('suspend', $penerbitan->fresh()->status);
+    }
+
+    public function test_camat_ditolak_pada_alur_lurah_saja(): void
+    {
+        $kelurahan = $this->kelurahan('Kelurahan Hanya Lurah');
+        $layanan = $this->layanan($kelurahan);
+        $permohonan = $this->permohonan($layanan, $kelurahan, '470/0012/KMU/2026');
+        $penerbitan = $this->penerbitanAktif($permohonan, '470/0012/KMU/2026');
+        $penerbitan->update(['status' => 'suspend']);
+        $pencabutan = $this->createPencabutanMenunggu($penerbitan, $this->foUser($kelurahan));
+        $camat = $this->pejabatUser(null, 'camat');
+
+        $this->actingAs($camat)
+            ->post(route('pencabutan.konfirmasi', $pencabutan), [
+                '_token' => 'test-token',
+                'hasil' => 'salah',
+                'catatan' => 'Tidak berwenang untuk alur ini.',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('menunggu_konfirmasi', $pencabutan->fresh()->status);
+    }
+
+    public function test_role_kasi_pemerintahan_yang_diizinkan_daftar_statis_lama_kini_ditolak(): void
+    {
+        $kelurahan = $this->kelurahan('Kelurahan Batas Role');
+        $layanan = $this->layanan($kelurahan);
+        $permohonan = $this->permohonan($layanan, $kelurahan, '470/0013/KMU/2026');
+        $penerbitan = $this->penerbitanAktif($permohonan, '470/0013/KMU/2026');
+        $penerbitan->update(['status' => 'suspend']);
+        $pencabutan = $this->createPencabutanMenunggu($penerbitan, $this->foUser($kelurahan));
+        $kasiPemerintahan = $this->pejabatUser($kelurahan, 'kasi_pemerintahan');
+
+        $response = $this->actingAs($kasiPemerintahan)
+            ->post(route('pencabutan.konfirmasi', $pencabutan), [
+                '_token' => 'test-token',
+                'hasil' => 'salah',
+                'catatan' => 'Role lama tidak lagi berwenang.',
+            ]);
+
+        $this->assertContains($response->getStatusCode(), [302, 403]);
+
+        $this->assertSame('menunggu_konfirmasi', $pencabutan->fresh()->status);
+    }
+
+    public function test_lurah_dapat_mengonfirmasi_alur_lurah_dan_camat(): void
+    {
+        $kelurahan = $this->kelurahan('Kelurahan Lurah Dual');
+        $layanan = $this->layanan($kelurahan, 'Layanan Lurah Dual', 'lurah_dan_camat');
+        $permohonan = $this->permohonan($layanan, $kelurahan, '470/0014/KMU/2026');
+        $penerbitan = $this->penerbitanAktif($permohonan, '470/0014/KMU/2026');
+        $penerbitan->update(['status' => 'suspend']);
+        $pencabutan = $this->createPencabutanMenunggu($penerbitan, $this->foUser($kelurahan));
+        $lurah = $this->pejabatUser($kelurahan);
+
+        $this->actingAs($lurah)
+            ->post(route('pencabutan.konfirmasi', $pencabutan), [
+                '_token' => 'test-token',
+                'hasil' => 'tidak_salah',
+                'catatan' => 'Dikonfirmasi oleh Lurah.',
+            ])
+            ->assertRedirect(route('workflow.index'));
+
+        $this->assertSame('tidak_salah', $pencabutan->fresh()->status);
+    }
+
+    public function test_lurah_yang_berwenang_melihat_form_konfirmasi_di_detail_workflow(): void
+    {
+        $kelurahan = $this->kelurahan('Kelurahan Tampilan Konfirmasi');
+        $layanan = $this->layanan($kelurahan);
+        $permohonan = $this->permohonan($layanan, $kelurahan, '470/0016/KMU/2026');
+        $lurah = $this->pejabatUser($kelurahan);
+        $permohonan->update(['lurah_oleh' => $lurah->id]);
+        $penerbitan = $this->penerbitanAktif($permohonan, '470/0016/KMU/2026');
+        $penerbitan->update(['status' => 'suspend']);
+        $this->createPencabutanMenunggu($penerbitan, $this->foUser($kelurahan));
+
+        $this->actingAs($lurah)
+            ->get(route('workflow.show', $permohonan))
+            ->assertOk()
+            ->assertSee('Pengajuan Menunggu Konfirmasi')
+            ->assertSee('Setujui Pencabutan')
+            ->assertSee('Tolak Pencabutan');
+    }
+
+    public function test_alur_tanpa_tte_tidak_dapat_dikonfirmasi(): void
+    {
+        $kelurahan = $this->kelurahan('Kelurahan Tanpa TTE');
+        $layanan = $this->layanan($kelurahan, 'Layanan Tanpa TTE', 'tanpa_tte');
+        $permohonan = $this->permohonan($layanan, $kelurahan, '470/0015/KMU/2026');
+        $penerbitan = $this->penerbitanAktif($permohonan, '470/0015/KMU/2026');
+        $penerbitan->update(['status' => 'suspend']);
+        $pencabutan = $this->createPencabutanMenunggu($penerbitan, $this->foUser($kelurahan));
+        $lurah = $this->pejabatUser($kelurahan);
+
+        $this->actingAs($lurah)
+            ->post(route('pencabutan.konfirmasi', $pencabutan), [
+                '_token' => 'test-token',
+                'hasil' => 'salah',
+                'catatan' => 'Alur tanpa TTE tidak dapat dikonfirmasi.',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('menunggu_konfirmasi', $pencabutan->fresh()->status);
+    }
+
     public function test_konfirmasi_dobel_ditolak(): void
     {
         $kelurahan = $this->kelurahan();
@@ -223,7 +377,7 @@ class PencabutanKonfirmasiTest extends TestCase
         $penerbitan->update(['status' => 'suspend']);
         $user = $this->foUser($kelurahan);
         $pencabutan = $this->createPencabutanMenunggu($penerbitan, $user);
-        $pejabat = $this->pejabatUser();
+        $pejabat = $this->pejabatUser($kelurahan);
 
         $this->actingAs($pejabat)
             ->post(route('pencabutan.konfirmasi', $pencabutan), [
@@ -256,7 +410,7 @@ class PencabutanKonfirmasiTest extends TestCase
         $penerbitan->update(['status' => 'suspend']);
         $user = $this->foUser($kelurahan);
         $pencabutan = $this->createPencabutanMenunggu($penerbitan, $user);
-        $pejabat = $this->pejabatUser();
+        $pejabat = $this->pejabatUser($kelurahan);
 
         $this->actingAs($pejabat)
             ->post(route('pencabutan.konfirmasi', $pencabutan), [
@@ -281,7 +435,7 @@ class PencabutanKonfirmasiTest extends TestCase
         $penerbitan->update(['status' => 'suspend']);
         $user = $this->foUser($kelurahan);
         $pencabutan = $this->createPencabutanMenunggu($penerbitan, $user);
-        $pejabat = $this->pejabatUser();
+        $pejabat = $this->pejabatUser($kelurahan);
 
         $this->actingAs($pejabat)
             ->post(route('pencabutan.konfirmasi', $pencabutan), [
@@ -311,7 +465,7 @@ class PencabutanKonfirmasiTest extends TestCase
         $penerbitan->update(['status' => 'suspend']);
         $user = $this->foUser($kelurahan);
         $pencabutan = $this->createPencabutanMenunggu($penerbitan, $user);
-        $pejabat = $this->pejabatUser();
+        $pejabat = $this->pejabatUser($kelurahan);
 
         $response = $this->actingAs($pejabat)
             ->post(route('pencabutan.konfirmasi', $pencabutan), [

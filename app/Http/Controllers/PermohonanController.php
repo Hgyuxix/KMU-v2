@@ -691,9 +691,9 @@ class PermohonanController extends Controller
     public function konfirmasiPencabutan(Request $request, PencabutanSurat $pencabutan, PencabutanSuratService $service)
     {
         abort_unless(
-            in_array($request->user()->role, config('pencabutan.pejabat_roles', []), true),
+            $service->canConfirmPencabutan($pencabutan, $request->user()),
             403,
-            'Hanya pejabat berwenang yang dapat mengonfirmasi pencabutan.'
+            'Hanya Lurah kelurahan terkait atau Camat yang berwenang mengonfirmasi pencabutan untuk alur ini.'
         );
 
         $validated = $request->validate([

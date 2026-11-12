@@ -663,6 +663,30 @@
                 @endif
             </section>
 
+            @if($canConfirmPencabutan)
+                <section class="workflow-card">
+                    <div class="workflow-card-head">
+                        <div class="workflow-card-kicker">Pencabutan Surat</div>
+                        <div class="workflow-card-title">Pengajuan Menunggu Konfirmasi</div>
+                    </div>
+                    <div class="workflow-actions">
+                        <p>Alasan: {{ $pencabutanMenunggu->alasan }}</p>
+                        <form method="POST" action="{{ route('pencabutan.konfirmasi', $pencabutanMenunggu) }}">
+                            @csrf
+                            <input type="hidden" name="hasil" value="tidak_salah">
+                            <input type="hidden" name="catatan" value="Disetujui melalui halaman konfirmasi.">
+                            <button class="workflow-stage-action workflow-stage-approve" type="submit" onclick="return confirm('Yakin menyetujui pencabutan ini?')">Setujui Pencabutan</button>
+                        </form>
+                        <form method="POST" action="{{ route('pencabutan.konfirmasi', $pencabutanMenunggu) }}">
+                            @csrf
+                            <input type="hidden" name="hasil" value="salah">
+                            <input type="hidden" name="catatan" value="Ditolak melalui halaman konfirmasi.">
+                            <button class="workflow-stage-action workflow-stage-revision" type="submit" onclick="return confirm('Yakin menolak pencabutan ini?')">Tolak Pencabutan</button>
+                        </form>
+                    </div>
+                </section>
+            @endif
+
             @if($canAct)
                 @php
                     $stage = $permohonan->current_stage;

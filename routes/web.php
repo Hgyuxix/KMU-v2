@@ -148,7 +148,7 @@ Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
             ->whereUuid('uuid')->name('document.status');
     });
 
-    Route::middleware('role:kasi_pemerintahan,lurah,kasi_umum,sekcam,camat')->group(function () {
+    Route::middleware('role:lurah,camat')->group(function () {
         Route::post('/pencabutan/{pencabutan}/konfirmasi', [PermohonanController::class, 'konfirmasiPencabutan'])
             ->name('pencabutan.konfirmasi');
     });

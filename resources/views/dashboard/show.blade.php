@@ -509,39 +509,6 @@
                 </div>
 
                 <div style="margin-top:12px">
-                    @php
-                        $pencabutanMenunggu = $permohonan->penerbitanSurats
-                            ->flatMap->revocations
-                            ->where('status', 'menunggu_konfirmasi')
-                            ->first();
-                    @endphp
-
-                    @if($pencabutanMenunggu && in_array(auth()->user()->role, config('pencabutan.pejabat_roles', []), true))
-                        <div style="background:#fff3cd;border:1px solid #ffc107;color:#664d00;padding:12px 16px;border-radius:10px;display:flex;gap:16px;align-items:flex-start">
-                            <div style="flex:1">
-                                <strong style="display:block;margin-bottom:4px">Pengajuan Pencabutan Menunggu Konfirmasi</strong>
-                                <div style="font-size:13px;color:#664d00">Alasan: {{ $pencabutanMenunggu->alasan }}</div>
-                                <div style="font-size:13px;color:#664d00">Diajukan: {{ $pencabutanMenunggu->diajukan_at?->format('d/m/Y H:i') }}</div>
-
-                                <form method="POST" action="{{ route('pencabutan.konfirmasi', $pencabutanMenunggu) }}" style="margin-top:10px;display:inline">
-                                    @csrf
-                                    <input type="hidden" name="hasil" value="tidak_salah">
-                                    <input type="hidden" name="catatan" value="Disetujui melalui halaman konfirmasi.">
-                                    <button class="primary-btn" type="submit" style="margin-right:8px" onclick="return confirm('Yakin menyetujui pencabutan ini?')">Setujui Pencabutan</button>
-                                </form>
-
-                                <form method="POST" action="{{ route('pencabutan.konfirmasi', $pencabutanMenunggu) }}" style="display:inline">
-                                    @csrf
-                                    <input type="hidden" name="hasil" value="salah">
-                                    <input type="hidden" name="catatan" value="Ditolak melalui halaman konfirmasi.">
-                                    <button class="secondary-btn" type="submit" style="background:#dc2626;color:#fff" onclick="return confirm('Yakin menolak pencabutan ini?')">Tolak Pencabutan</button>
-                                </form>
-                            </div>
-                        </div>
-                    @endif
-                </div>
-
-                <div style="margin-top:12px">
                     <a
                         class="primary-btn"
                         href="{{ route('dashboard') }}"

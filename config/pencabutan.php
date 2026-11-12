@@ -13,20 +13,4 @@ return [
     */
     'hold_release_default' => true,
 
-    /*
-    |--------------------------------------------------------------------------
-    | Role Pejabat Berwenang Konfirmasi Pencabutan
-    |--------------------------------------------------------------------------
-    |
-    | Jabatan yang berwenang mengonfirmasi pengajuan pencabutan
-    * (salah / tidak_salah). Sesuai route workflow yang ada.
-    */
-    'pejabat_roles' => [
-        'kasi_pemerintahan',
-        'lurah',
-        'kasi_umum',
-        'sekcam',
-        'camat',
-    ],
-
 ];

@@ -28,12 +28,16 @@ class PencabutanSuratTest extends TestCase
         return Kelurahan::create(['nama' => $nama]);
     }
 
-    private function layanan(Kelurahan $kelurahan, string $nama = 'Layanan Pencabutan'): Layanan
+    private function layanan(
+        Kelurahan $kelurahan,
+        string $nama = 'Layanan Pencabutan',
+        string $alurTte = 'lurah_saja'
+    ): Layanan
     {
         return Layanan::create([
             'nama' => $nama,
             'aktif' => true,
-            'alur_tte' => 'lurah_saja',
+            'alur_tte' => $alurTte,
         ]);
     }
 
@@ -125,6 +129,33 @@ class PencabutanSuratTest extends TestCase
             'aksi' => 'pencabutan_diajukan',
             'status_sebelum' => 'aktif',
             'status_sesudah' => 'suspend',
+        ]);
+    }
+
+    public function test_alur_tanpa_tte_menyembunyikan_form_dan_menolak_pengajuan_fo_di_server(): void
+    {
+        $kelurahan = $this->kelurahan('Kelurahan Tanpa TTE');
+        $layanan = $this->layanan($kelurahan, 'Layanan Tanpa TTE', 'tanpa_tte');
+        $permohonan = $this->permohonan($layanan, $kelurahan, '470/0010/KMU/2026');
+        $permohonan->update(['current_stage' => 'fo_finalisasi']);
+        $penerbitan = $this->penerbitanAktif($permohonan, '470/0010/KMU/2026');
+        $fo = $this->foUser($kelurahan);
+
+        $this->actingAs($fo)
+            ->get(route('kelurahan.index'))
+            ->assertOk()
+            ->assertSee('Pencabutan tidak tersedia untuk layanan tanpa TTE.')
+            ->assertDontSee('Ajukan Pencabutan →');
+
+        $this->actingAs($fo)
+            ->post(route('kelurahan.pengajuan.pencabutan', $permohonan), [
+                'alasan' => 'Pengajuan langsung yang harus ditolak.',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('aktif', $penerbitan->fresh()->status);
+        $this->assertDatabaseMissing('pencabutan_surats', [
+            'penerbitan_surat_id' => $penerbitan->id,
         ]);
     }
 

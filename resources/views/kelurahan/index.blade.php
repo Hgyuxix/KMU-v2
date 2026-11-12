@@ -195,10 +195,18 @@
                                             @endphp
 
                                             @if($penerbitanAktif && !$pencabutanMenunggu)
-                                                <form method="POST" action="{{ route('kelurahan.pengajuan.pencabutan', $permohonan) }}">
-                                                    @csrf
-                                                    <button class="table-link" type="submit" onclick="return confirm('Ajukan pencabutan surat ini?')">Ajukan Pencabutan →</button>
-                                                </form>
+                                                @if($permohonan->layanan?->alur_tte === 'tanpa_tte')
+                                                    <span role="note" class="table-link" style="color:#64748b;cursor:default">
+                                                        Pencabutan tidak tersedia untuk layanan tanpa TTE.
+                                                    </span>
+                                                @else
+                                                    <form method="POST" action="{{ route('kelurahan.pengajuan.pencabutan', $permohonan) }}">
+                                                        @csrf
+                                                        <label for="alasan-pencabutan-{{ $permohonan->id }}">Alasan pencabutan</label>
+                                                        <textarea id="alasan-pencabutan-{{ $permohonan->id }}" name="alasan" rows="2" required>{{ old('alasan') }}</textarea>
+                                                        <button class="table-link" type="submit" onclick="return confirm('Ajukan pencabutan surat ini?')">Ajukan Pencabutan →</button>
+                                                    </form>
+                                                @endif
                                             @elseif($pencabutanMenunggu)
                                                 <span class="table-link" style="color:#c2410c;cursor:default">Pencabutan menunggu konfirmasi</span>
                                             @endif

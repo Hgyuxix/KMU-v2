@@ -1,12 +1,12 @@
 # Matriks Penerimaan Penutupan R6
 
-Dokumen ini mencatat kriteria dari [implementationplan.md](./implementationplan.md) bagian 6 dan keputusan R2–R5 berdasarkan kode dan test yang ada pada 2026-11-11. Status “Terbukti” hanya dipakai jika test yang disebut benar-benar menguji kriteria tersebut. “Sebagian” berarti hanya sebagian lingkup yang diuji; “Belum terbukti” berarti tidak ada test yang cukup membuktikan perilaku penuh.
+Dokumen ini mencatat kriteria dari [implementationplan.md](./implementationplan.md) bagian 6 dan keputusan R2–R5 serta R10 berdasarkan kode dan test yang ada pada 2026-11-12. Status “Terbukti” hanya dipakai jika test yang disebut benar-benar menguji kriteria tersebut. “Sebagian” berarti hanya sebagian lingkup yang diuji; “Belum terbukti” berarti tidak ada test yang cukup membuktikan perilaku penuh.
 
 ## Hasil validasi
 
-`php artisan test` lulus: **203 passed (2546 assertions), 0 failed**. Baseline [test-baseline.md](./test-baseline.md) mencatat 116 passed, 31 failed, dan 1860 assertions. Baseline tersebut berasal dari kondisi sebelumnya dan tidak lagi menggambarkan hasil saat ini; semua test yang gagal di baseline lulus pada run penutupan ini.
+`php artisan test` lulus: **233 passed (2743 assertions), 0 failed**. Baseline [test-baseline.md](./test-baseline.md) mencatat 116 passed, 31 failed, dan 1860 assertions. Baseline tersebut berasal dari kondisi sebelumnya dan tidak lagi menggambarkan hasil saat ini; semua test yang gagal di baseline lulus pada run penutupan ini.
 
-Tidak ada perubahan kode aplikasi, test, migration, atau data pada R6. Dokumen ini tidak mengklaim bahwa migrasi pernah dijalankan pada database produksi.
+Pernyataan tidak ada perubahan kode aplikasi, test, migration, atau data berlaku untuk penutupan R6. Pembaruan R10 tidak menambah migration dan tidak mengklaim bahwa migrasi pernah dijalankan pada database produksi.
 
 ## Implementation plan — bagian 6
 
@@ -17,9 +17,11 @@ Tidak ada perubahan kode aplikasi, test, migration, atau data pada R6. Dokumen i
 | Backfill mempertahankan token QR lama. | Terbukti | `PenerbitanSuratTest::test_backfill_creates_penerbitan_surat_with_preserved_token`; `VerifikasiTokenTest::test_backfill_migration_assigns_unique_tokens_only_to_numbered_rows` | Test menjalankan migrasi di database SQLite in-memory, bukan salinan terpisah dari DB produksi. |
 | Halaman publik tidak menampilkan data warga. | Terbukti | `VerifikasiTokenTest::test_semua_status_publik_tidak_mengandung_data_pribadi_warga`; `VerifikasiTokenTest::test_valid_token_shows_minimal_summary_and_security_headers` | — |
 | Status penerbitan `suspend`, `dicabut`, dan `digantikan` dapat diverifikasi dengan token penerbitan yang sama. | Terbukti | `VerifikasiTokenTest::test_suspended_revoked_and_replaced_issuance_tokens_remain_verifiable`; `PencabutanSuratTest::test_halaman_publik_setelah_suspend_menampilkan_peninjauan`; `PencabutanKonfirmasiTest::test_halaman_publik_setelah_dicabut_menampilkan_sudah_dicabut` | — |
-| FO mengajukan pencabutan, pejabat mengonfirmasi, status dan audit tercatat. | Terbukti | `PencabutanSuratTest::test_fo_berwenang_mengajukan_pencabutan_sukses`; `PencabutanSuratTest::test_audit_log_tertangkap_dengan_lengkap`; `PencabutanKonfirmasiTest::test_pejabat_berwenang_konfirmasi_salah_penerbitan_dicabut`; `PencabutanKonfirmasiTest::test_audit_log_konfirmasi_tertangkap_lengkap` | — |
+| FO mengajukan pencabutan, pejabat mengonfirmasi, status dan audit tercatat. | Terbukti | `PencabutanSuratTest::test_fo_berwenang_mengajukan_pencabutan_sukses`; `PencabutanSuratTest::test_audit_log_tertangkap_dengan_lengkap`; `PencabutanKonfirmasiTest::test_lurah_kelurahan_terkait_dapat_konfirmasi_salah_penerbitan_dicabut`; `PencabutanKonfirmasiTest::test_audit_log_konfirmasi_tertangkap_lengkap` | — |
+| Wewenang konfirmasi mengikuti `layanan.alur_tte` dan scope: Lurah satu kelurahan untuk `lurah_saja`; Lurah atau Camat untuk `lurah_dan_camat`; tanpa konfirmasi pada `tanpa_tte`. | Terbukti | `PencabutanKonfirmasiTest::test_lurah_kelurahan_terkait_dapat_konfirmasi_salah_penerbitan_dicabut`; `PencabutanKonfirmasiTest::test_camat_dapat_mengonfirmasi_alur_lurah_dan_camat`; `PencabutanKonfirmasiTest::test_lurah_dari_kelurahan_lain_ditolak_mengonfirmasi`; `PencabutanKonfirmasiTest::test_camat_ditolak_pada_alur_lurah_saja`; `PencabutanKonfirmasiTest::test_alur_tanpa_tte_tidak_dapat_dikonfirmasi` | — |
+| FO tidak dapat mengajukan pencabutan untuk `tanpa_tte`; tombol/form tidak ditampilkan dan pesan menjelaskan alasannya. | Terbukti | `PencabutanSuratTest::test_alur_tanpa_tte_menyembunyikan_form_dan_menolak_pengajuan_fo_di_server` | — |
 | Transisi pencabutan yang tidak valid ditolak. | Terbukti | `PencabutanSuratTest::test_dobel_pengajuan_menunggu_konfirmasi_ditolak`; `PencabutanSuratTest::test_pencabutan_pada_penerbitan_suspend_ditolak`; `PencabutanKonfirmasiTest::test_konfirmasi_dobel_ditolak`; `PencabutanKonfirmasiTest::test_hasil_konfirmasi_tidak_valid_ditolak` | — |
-| Seluruh test lulus atau kegagalan lama dipisahkan dari regresi baru. | Terbukti | Run penuh `php artisan test`: 203 passed, 0 failed | Baseline yang disimpan tidak diperbarui; hasil aktual dicatat di atas. |
+| Seluruh test lulus atau kegagalan lama dipisahkan dari regresi baru. | Terbukti | Run penuh `php artisan test`: 233 passed, 0 failed | Baseline yang disimpan tidak diperbarui; hasil aktual dicatat di atas. |
 | Migrasi terbukti berjalan pada salinan database. | Sebagian (terbukti manual, belum otomatis) | `PenerbitanSuratTest::test_backfill_creates_penerbitan_surat_with_preserved_token`; `VerifikasiTokenTest::test_backfill_migration_assigns_unique_tokens_only_to_numbered_rows` | Kedua test memakai SQLite in-memory; belum ada test yang menjalankan migrasi pada salinan database file yang terisolasi. Bukti pelaksanaan manual tercatat di bagian berikut. |
 
 ## Bukti manual (di luar test otomatis)
@@ -77,5 +79,4 @@ Catatan pemilik; bukan hasil verifikasi dokumen ini:
 - Flag butuh_ttd_warga masih 0 baris di DB volume, jadi gerbang TTD warga belum berlaku untuk layanan mana pun.
 - QR preview memakai penerbitan bernomor terbaru; aturan "hanya penerbitan aktif" belum diterapkan.
 - Penerbitan dibuat di observer (saving), belum di service eksplisit; observer memperbarui penerbitan terbaru tanpa cek status.
-- Jalur non-TTE untuk pencabutan belum diputuskan; BSrE belum ada spesifikasi.
 - `DummySuratPrintTest` hanya mencetak `MASALAH` (layanan 8, 9, 12, 13 tanpa template di DB hasil seeder) tanpa assert. DB volume punya 16 template, sedangkan seeder menghasilkan 12; seeder bukan sumber kebenaran template produksi.

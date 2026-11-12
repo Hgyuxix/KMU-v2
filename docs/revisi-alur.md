@@ -156,7 +156,7 @@ Jika titik penetapan nomor dipindah:
 
 ### c. Pemindahan pembuatan penerbitan ke service eksplisit
 
-Backlog: pembuatan/pembaruan penerbitan masih berada di `PermohonanObserver::saving`, bukan service eksplisit. Observer memperbarui penerbitan terbaru tanpa memeriksa status. Pemindahan ke service harus menjaga record historis dan hanya membuat record/token baru pada transisi penerbitan yang sah; pekerjaan ini belum dilakukan pada R6. Momen penerbitan formal dan jalur non-TTE untuk pencabutan belum diputuskan; spesifikasi/kontrak BSrE belum tersedia.
+Backlog: pembuatan/pembaruan penerbitan masih berada di `PermohonanObserver::saving`, bukan service eksplisit. Observer memperbarui penerbitan terbaru tanpa memeriksa status. Pemindahan ke service harus menjaga record historis dan hanya membuat record/token baru pada transisi penerbitan yang sah; pekerjaan ini belum dilakukan pada R6. Aturan pencabutan berdasarkan `alur_tte` sudah ditetapkan di R10 dan [serah-terima.md](./serah-terima.md); spesifikasi/kontrak BSrE belum tersedia.
 
 ## 8. Keputusan revisi 2
 

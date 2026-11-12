@@ -9,6 +9,7 @@ use App\Models\Permohonan;
 use App\Models\User;
 use App\Services\ApprovalStageService;
 use App\Services\NikEncryptionService;
+use App\Services\PencabutanSuratService;
 use App\Services\PermohonanTimeline;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,13 +54,15 @@ class ApprovalWorkflowController extends Controller
         Permohonan $permohonan,
         ApprovalStageService $workflow,
         NikEncryptionService $nikEncryptionService,
-        PermohonanTimeline $timeline
+        PermohonanTimeline $timeline,
+        PencabutanSuratService $pencabutanService
     ) {
         // Authorize before loading the rest of the document and audit history.
         abort_unless($workflow->canView($request->user(), $permohonan), 403);
 
         $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), [
             'kelurahan',
+            'penerbitanSurats.revocations',
             'dokumenPersyaratans.persyaratan',
             'dokumenPersyaratans.documentReviews.reviewer',
         ]));
@@ -75,6 +78,11 @@ class ApprovalWorkflowController extends Controller
             ->all();
 
         $canAct = $workflow->canAct($request->user(), $permohonan);
+        $pencabutanMenunggu = $permohonan->penerbitanSurats
+            ->flatMap->revocations
+            ->firstWhere('status', 'menunggu_konfirmasi');
+        $canConfirmPencabutan = $pencabutanMenunggu !== null
+            && $pencabutanService->canConfirmPencabutan($pencabutanMenunggu, $request->user());
         $tteBlockReason = null;
         if ($canAct && in_array($permohonan->current_stage, ['lurah_review', 'camat_review'], true)) {
             try {
@@ -140,6 +148,8 @@ class ApprovalWorkflowController extends Controller
         return view('workflow.show', compact(
             'permohonan',
             'canAct',
+            'pencabutanMenunggu',
+            'canConfirmPencabutan',
             'tteBlockReason',
             'documentFilesAvailable',
             'nikPlain',

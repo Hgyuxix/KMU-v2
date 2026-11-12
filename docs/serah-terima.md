@@ -51,6 +51,16 @@ Data nama dan NIP lurah diisi melalui aplikasi oleh admin:
 
 Cetak pada tahap `fo_finalisasi` akan ditolak dengan pesan “Data pejabat kelurahan belum diisi, hubungi admin” apabila template surat menggunakan tanda tangan lurah dan nama atau NIP-nya belum lengkap. Preview draft tetap tersedia dengan penanda draft. Kolom sekretaris tidak diubah oleh halaman ini. File JSON referensi tidak berisi data pengguna, permohonan, dokumen, atau audit. Template layanan 7 tetap memakai urutan lama sampai pihak kecamatan memutuskan perubahan.
 
+## Aturan pencabutan surat
+
+Wewenang konfirmasi ditentukan oleh `layanans.alur_tte`, bukan `penerbitan_surats.is_tte`:
+
+- `lurah_saja`: hanya Lurah dengan scope kelurahan yang sama dengan permohonan.
+- `lurah_dan_camat`: Lurah dengan scope kelurahan tersebut atau Camat; salah satu cukup. Camat mengikuti scope yang sudah berlaku, yaitu tanpa `kelurahan_id` atau dengan scope kelurahan yang sama.
+- `tanpa_tte`: pengajuan pencabutan ditolak server dan tombol/form FO tidak ditampilkan; halaman memberi pesan bahwa pencabutan tidak tersedia untuk layanan tanpa TTE.
+
+Pencabutan tetap melalui status `suspend`, hasil `salah` tetap mengubah penerbitan menjadi `dicabut`, dan `tidak_salah` tetap memulihkan status sebelumnya. Aturan ini tidak mengubah verifikasi publik. Tidak diperlukan migration untuk keputusan ini.
+
 ## Perintah dan perilaku startup yang ada di repo
 
 Perintah Compose yang didefinisikan:
@@ -109,6 +119,6 @@ Hal berikut tidak dapat ditentukan dari repo:
 
 Ringkasan ini mengacu pada [penerimaan.md](./penerimaan.md) dan [audit-layanan.md](./audit-layanan.md); status test di dokumen penerimaan adalah hasil yang tercatat pada dokumen tersebut, bukan hasil run baru.
 
-- **Penerimaan:** migrasi diuji pada SQLite in-memory, belum otomatis pada salinan database file terisolasi. Sejumlah kriteria R2–R5 hanya terbukti sebagian: perilaku TTD warga belum aktif pada data volume (flag `butuh_ttd_warga` tercatat 0 baris); cakupan uji historis, kombinasi tahap/alur dan permukaan UI tracker belum lengkap; uji batas query hanya pada dashboard; dan uji permohonan ditolak tidak mencakup semua permukaan dalam satu test. Dokumen juga mencatat permohonan ditolak tidak masuk filter “Sudah saya tangani”, QR preview belum membatasi ke penerbitan aktif, serta alur pencabutan non-TTE/BSrE belum diputuskan.
+- **Penerimaan:** migrasi diuji pada SQLite in-memory, belum otomatis pada salinan database file terisolasi. Sejumlah kriteria R2–R5 hanya terbukti sebagian: perilaku TTD warga belum aktif pada data volume (flag `butuh_ttd_warga` tercatat 0 baris); cakupan uji historis, kombinasi tahap/alur dan permukaan UI tracker belum lengkap; uji batas query hanya pada dashboard; dan uji permohonan ditolak tidak mencakup semua permukaan dalam satu test. Dokumen juga mencatat permohonan ditolak tidak masuk filter “Sudah saya tangani” dan QR preview belum membatasi ke penerbitan aktif. Aturan pencabutan per `alur_tte` tercatat di bagian [Aturan pencabutan surat](#aturan-pencabutan-surat).
 - **Audit layanan/template:** audit template memakai `dev-copy.sqlite` dan bukan pemeriksaan langsung database produksi. Field wajib `keperluan` layanan 3, `alasan_perceraian` layanan 4, dan `hubungan_ahli_waris` layanan 5 tidak dicetak; urutan template layanan 7 berbeda antara salinan DB audit dan seeder; dan data lama layanan 10 dapat menghasilkan nomor KK kosong. Seeder template bukan sumber kebenaran template produksi.
 - **Uji render dummy:** test placeholder aktif menjalankan semua layanan aktif dengan payload lengkap dan payload field wajib sesuai aturan validasi; dokumen audit mencatat tidak ada placeholder bocor pada run pengujian tersebut. Itu tidak menyelesaikan temuan konten wajib yang tidak dicetak di atas.
