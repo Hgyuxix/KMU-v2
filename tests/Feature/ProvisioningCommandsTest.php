@@ -2,11 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Models\DokumenPersyaratan;
+use App\Models\Kelurahan;
+use App\Models\Layanan;
+use App\Models\Permohonan;
+use App\Models\Persyaratan;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProvisioningCommandsTest extends TestCase
@@ -83,6 +90,134 @@ class ProvisioningCommandsTest extends TestCase
         } finally {
             File::deleteDirectory($directory);
         }
+    }
+
+    public function test_real_reference_import_provisions_exact_signature_gates_and_routes_service_two_through_them(): void
+    {
+        Storage::fake('local');
+        config(['app.nik_encryption_key' => base64_encode(str_repeat('k', 32))]);
+
+        $this->artisan('kmu:muat-data-referensi')
+            ->expectsOutputToContain('persyaratans: 151 baris')
+            ->assertExitCode(0);
+
+        // The reference set had 148 rows; three new service slots bring it to 151.
+        $this->assertDatabaseCount('persyaratans', 151);
+
+        foreach (Layanan::query()->get() as $layanan) {
+            $expectedCount = in_array((int) $layanan->id, [2, 7, 10, 14], true) ? 1 : 0;
+            $this->assertSame(
+                $expectedCount,
+                Persyaratan::query()
+                    ->where('layanan_id', $layanan->id)
+                    ->where('aktif', true)
+                    ->where('butuh_ttd_warga', true)
+                    ->count(),
+                "Unexpected active citizen-signature requirement count for service {$layanan->id}."
+            );
+        }
+
+        $this->assertDatabaseHas('persyaratans', [
+            'id' => 113,
+            'layanan_id' => 7,
+            'butuh_ttd_warga' => true,
+        ]);
+        foreach ([2 => 149, 10 => 150, 14 => 151] as $serviceId => $requirementId) {
+            $this->assertDatabaseHas('persyaratans', [
+                'id' => $requirementId,
+                'layanan_id' => $serviceId,
+                'nama' => 'Surat bertanda tangan dan bermaterai (hasil scan)',
+                'wajib' => true,
+                'tipe_file' => 'pdf,jpg,jpeg,png',
+                'maks_size' => 5120,
+                'butuh_ttd_warga' => true,
+                'jumlah_file' => 1,
+                'multiple' => false,
+                'aktif' => true,
+            ]);
+        }
+
+        $layanan = Layanan::query()->findOrFail(2);
+        $signatureRequirement = Persyaratan::query()
+            ->where('layanan_id', 2)
+            ->where('aktif', true)
+            ->where('butuh_ttd_warga', true)
+            ->sole();
+        $regularRequirements = Persyaratan::query()
+            ->where('layanan_id', 2)
+            ->where('aktif', true)
+            ->where('wajib', true)
+            ->where('butuh_ttd_warga', false)
+            ->get();
+        $kelurahan = Kelurahan::query()->firstOrFail();
+        $fo = User::factory()->create([
+            'role' => 'fo',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $dataSurat = [];
+        foreach (config('surat.2') as $key => $field) {
+            $dataSurat[$key] = ($field['type'] ?? 'text') === 'select'
+                ? $field['options'][0]
+                : 'Nilai '.$key;
+        }
+        $files = [];
+        foreach ($regularRequirements as $requirement) {
+            $files[$requirement->id] = UploadedFile::fake()->createWithContent(
+                'persyaratan-'.$requirement->id.'.pdf',
+                "%PDF-1.4\n%%EOF"
+            );
+        }
+
+        $response = $this->actingAs($fo)
+            ->post(route('permohonan.store', $layanan), [
+                'nama_lengkap' => 'Pemohon Referensi',
+                'tanggal_lahir' => '1990-01-01',
+                'nik' => '3371010101900001',
+                'rt' => '01',
+                'rw' => '02',
+                'data_surat' => $dataSurat,
+                'persyaratan' => $files,
+            ]);
+
+        $permohonan = Permohonan::query()->where('layanan_id', 2)->sole();
+        $response->assertRedirect(route('kelurahan.pengajuan.ttd-warga', $permohonan));
+        $this->assertSame('fo_ttd_warga', $permohonan->current_stage);
+
+        $this->actingAs($fo)
+            ->post(route('kelurahan.pengajuan.ttd-warga.upload', $permohonan), [
+                'ttd_warga' => [
+                    $signatureRequirement->id => UploadedFile::fake()->createWithContent(
+                        'surat-bertanda-tangan.pdf',
+                        "%PDF-1.4\n%%EOF"
+                    ),
+                ],
+            ])
+            ->assertRedirect(route('kelurahan.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('kasi_pemerintahan_review', $permohonan->fresh()->current_stage);
+        $signatureDocument = DokumenPersyaratan::query()
+            ->where('permohonan_id', $permohonan->id)
+            ->where('persyaratan_id', $signatureRequirement->id)
+            ->sole();
+        $this->assertDatabaseHas('document_reviews', [
+            'dokumen_persyaratan_id' => $signatureDocument->id,
+            'stage' => 'kasi_pemerintahan_review',
+            'status' => 'belum_dicek',
+        ]);
+
+        $kasi = User::factory()->create([
+            'role' => 'kasi_pemerintahan',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+        $this->actingAs($kasi)
+            ->from(route('workflow.show', $permohonan))
+            ->patch(route('workflow.approve', $permohonan))
+            ->assertRedirect(route('workflow.show', $permohonan))
+            ->assertSessionHasErrors('dokumen');
+        $this->assertSame('kasi_pemerintahan_review', $permohonan->fresh()->current_stage);
     }
 
     public function test_reference_data_import_rejects_non_empty_reference_tables(): void

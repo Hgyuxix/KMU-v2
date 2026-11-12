@@ -36,11 +36,17 @@ Urutan berikut ditujukan untuk membuat instalasi produksi dari database kosong. 
 
 1. Siapkan source dan konfigurasi lingkungan produksi sesuai bagian [Konfigurasi lingkungan](#konfigurasi-lingkungan), termasuk database persisten dan rahasia.
 2. Pengelola menjalankan migration yang telah ditinjau pada database target, misalnya `php artisan migrate --force`.
-3. Setelah empat tabel referensi kosong, pengelola menjalankan `php artisan kmu:muat-data-referensi`. Command membaca empat file JSON di `database/reference/` dan hanya mengisi `kelurahans`, `layanans`, `persyaratans`, serta `template_surats`. File referensi berasal dari salinan volume pengembangan (`dev-copy.sqlite`); jangan jalankan command jika salah satu tabel sudah berisi data.
+3. Setelah empat tabel referensi kosong, pengelola menjalankan `php artisan kmu:muat-data-referensi`. Command membaca empat file JSON di `database/reference/` dan hanya mengisi `kelurahans`, `layanans`, `persyaratans`, serta `template_surats`. File referensi berasal dari salinan volume pengembangan (`dev-copy.sqlite`); jangan jalankan command jika salah satu tabel sudah berisi data. JSON persyaratan saat ini berisi 151 baris, termasuk slot scan bertanda tangan untuk layanan 2, 10, dan 14 serta perubahan flag persyaratan 113 pada layanan 7.
 4. Jalankan `php artisan kmu:buat-admin` secara interaktif. Password dimasukkan tersembunyi, dikonfirmasi, dan minimal 12 karakter. Command membuat akun ber-role `admin`; password tidak dicetak.
 5. Admin membuat akun pengguna lain melalui manajemen pengguna di aplikasi.
 6. Sampaikan kredensial awal secara aman. Pada login pertama, setiap pengguna wajib mengganti password awal melalui menu **Ganti Password** sebelum melanjutkan penggunaan rutin. Ini adalah prosedur operasional, bukan pemaksaan oleh sistem; pemaksaan otomatis memerlukan migration dan keputusan pengelola.
 7. Lakukan smoke test yang disetujui pengelola: login admin, akses manajemen pengguna, alur permohonan yang relevan, dan pembacaan template/dokumen pada lingkungan target.
+
+### Slot scan tanda tangan warga
+
+Database yang sudah berjalan perlu menjalankan [patch SQL slot TTD](../database/patches/2026-11-slot-ttd.sql) satu kali setelah ditinjau dan dicadangkan. Skrip menambahkan slot untuk layanan 2, 10, dan 14 hanya jika kombinasi layanan/nama belum ada, serta mengaktifkan `butuh_ttd_warga` untuk persyaratan ID 113 pada layanan 7. Skrip dapat dijalankan ulang; jangan menjalankannya pada database produksi tanpa prosedur perubahan yang disetujui. Instalasi baru **tidak** perlu menjalankan patch ini karena perubahan sudah ada di `database/reference/persyaratans.json` yang dimuat saat provisioning.
+
+Tombol **“Bubuhkan TTE”** saat ini masih simulasi persetujuan/alur aplikasi, bukan tanda tangan elektronik atau integrasi BSrE. Perlakukan sebagai simulasi sampai integrasi BSrE benar-benar dipasang dan diverifikasi.
 
 Data nama dan NIP lurah diisi melalui aplikasi oleh admin:
 
