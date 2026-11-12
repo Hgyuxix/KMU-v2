@@ -49,6 +49,8 @@ Database yang sudah berjalan menggunakan dua patch SQL setelah ditinjau dan dica
 - [Patch slot TTD](../database/patches/2026-11-slot-ttd.sql) menambahkan slot untuk layanan 2, 10, dan 14 jika kombinasi layanan/nama belum ada, serta mengaktifkan `butuh_ttd_warga` untuk persyaratan ID 113 pada layanan 7.
 - [Patch template layanan 7](../database/patches/2026-11-template-layanan7.sql) memindahkan blok registrasi Kelurahan ke atas tanda tangan pemohon, hanya jika isi template masih persis dengan teks lama.
 
+Jika isi template di database sudah berbeda dari teks lama, patch template mengubah 0 baris tanpa error; periksa isinya dengan `SELECT isi_template FROM template_surats WHERE layanan_id = 7;`.
+
 Kedua patch hanya untuk database yang sudah berjalan; instalasi baru **tidak** perlu menjalankannya karena konfigurasi persyaratan tersedia di `database/reference/persyaratans.json` dan urutan template baru tersedia di `database/reference/template_surats.json` untuk provisioning. Patch tidak dijalankan sebagai bagian dari perubahan ini. Jalankan pada database operasional hanya dengan prosedur perubahan yang disetujui.
 
 Tombol **“Bubuhkan TTE”** saat ini masih simulasi persetujuan/alur aplikasi, bukan tanda tangan elektronik atau integrasi BSrE. Perlakukan sebagai simulasi sampai integrasi BSrE benar-benar dipasang dan diverifikasi.
