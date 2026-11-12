@@ -31,6 +31,16 @@ Catatan pemilik; bukan hasil verifikasi dokumen ini:
 - 6 Nov: tiga migrasi Blok 2 dijalankan pada `dev-copy.sqlite` tanpa error.
 - 10 Nov: `migrate:status` di container menunjukkan batch 11 berstatus `Ran`.
 - Backup volume 10 Nov: `integrity_check` ok; 40 permohonan bernomor = 40 penerbitan; 0 penerbitan tanpa token; 0 permohonan bernomor tanpa penerbitan; 45 permohonan utuh.
+- 11 Nov: migrasi `audit_log_data_master` dijalankan di volume; backup tersedia dan 45 permohonan tetap utuh.
+
+## Bukti test R7–R10
+
+| Perubahan | Test yang benar-benar ada | Cakupan yang belum dibuktikan |
+|---|---|---|
+| R7 — ganti password mandiri | `AccountPasswordTest::test_active_users_of_every_role_can_open_password_change_form`; `AccountPasswordTest::test_user_can_change_password_and_audit_event_does_not_contain_passwords`; `AccountPasswordTest::test_password_change_invalidates_sessions_using_the_previous_password_hash`; `AccountPasswordTest::test_wrong_current_password_is_rejected`; `AccountPasswordTest::test_password_shorter_than_twelve_characters_is_rejected`; `AccountPasswordTest::test_new_password_must_differ_from_current_password`; `AccountPasswordTest::test_password_change_is_throttled_after_five_attempts_per_minute`; `AccountPasswordTest::test_inactive_users_remain_blocked_from_password_change` | Audit `password_diganti` hanya dicatat pada application log; test tidak membuktikan persistensi audit ke database. |
+| R8 — pengelolaan data pejabat kelurahan | `KelurahanPejabatManagementTest::test_admin_can_update_lurah_data_and_audit_changed_values`; `KelurahanPejabatManagementTest::test_non_admin_cannot_manage_lurah_data`; `KelurahanPejabatManagementTest::test_nip_must_contain_exactly_eighteen_ascii_digits` | Camat di `config/penandatangan.php` tidak dapat diubah dari aplikasi; tidak ditemukan test untuk perubahan data Camat melalui aplikasi. |
+| R9 — guard cetak/finalisasi pejabat | `KelurahanPejabatManagementTest::test_finalization_print_is_rejected_if_lurah_signature_data_is_missing`; `KelurahanPejabatManagementTest::test_finalization_print_is_allowed_when_lurah_data_is_complete`; `KelurahanPejabatManagementTest::test_finalization_without_lurah_signature_placeholders_does_not_print_fallback_text`; `KelurahanPejabatManagementTest::test_draft_preview_still_shows_its_draft_banner_when_lurah_data_is_missing` | Guard data pejabat hanya berlaku pada `fo_finalisasi` dan pemeriksaan nilai memakai `filled()`. Tombol “Bubuhkan TTE” masih simulasi, bukan tanda tangan elektronik. |
+| R10 — kewenangan pencabutan menurut alur TTE | `PencabutanSuratTest::test_fo_berwenang_mengajukan_pencabutan_sukses`; `PencabutanSuratTest::test_alur_tanpa_tte_menyembunyikan_form_dan_menolak_pengajuan_fo_di_server`; `PencabutanKonfirmasiTest::test_lurah_kelurahan_terkait_dapat_konfirmasi_salah_penerbitan_dicabut`; `PencabutanKonfirmasiTest::test_camat_dapat_mengonfirmasi_alur_lurah_dan_camat`; `PencabutanKonfirmasiTest::test_lurah_dari_kelurahan_lain_ditolak_mengonfirmasi`; `PencabutanKonfirmasiTest::test_camat_ditolak_pada_alur_lurah_saja`; `PencabutanKonfirmasiTest::test_alur_tanpa_tte_tidak_dapat_dikonfirmasi` | Tidak ada test yang membuktikan bahwa tombol “Bubuhkan TTE” menandatangani dokumen; tombol itu hanya simulasi alur persetujuan. |
 
 ## Keputusan R2 — tanda tangan warga
 
