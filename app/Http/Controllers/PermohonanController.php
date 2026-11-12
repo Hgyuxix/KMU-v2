@@ -448,6 +448,21 @@ class PermohonanController extends Controller
         $isFoFinalization = $permohonan->status === 'diajukan'
             && $permohonan->current_stage === 'fo_finalisasi'
             && filled($permohonan->nomor_surat);
+        $isFinalPrint = $isFoFinalization
+            || in_array($permohonan->status, ['disetujui', 'selesai'], true);
+
+        if (
+            $isFinalPrint
+            && (int) $permohonan->layanan_id === 10
+            && blank($permohonan->no_kk)
+        ) {
+            return response()->view(
+                'errors.nomor-kk-belum-diisi',
+                [],
+                422
+            );
+        }
+
         $usesLurahSignature = in_array(
             $permohonan->layanan->alur_tte,
             ['lurah_saja', 'lurah_dan_camat'],

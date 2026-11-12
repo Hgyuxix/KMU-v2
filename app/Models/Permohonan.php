@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Permohonan extends Model
 {
+    public const NOMOR_KK_REQUIRED_MESSAGE = 'Nomor KK belum diisi, kembalikan ke FO untuk dilengkapi';
+
     protected $fillable = [
         'layanan_id',
         'kelurahan_id',

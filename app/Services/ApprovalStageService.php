@@ -175,6 +175,17 @@ class ApprovalStageService
             abort_unless($this->canAct($user, $locked), 403);
             $locked->load(['layanan.persyaratans', 'dokumenPersyaratans']);
             $stage = $locked->current_stage;
+
+            if (
+                (int) $locked->layanan_id === 10
+                && $stage === 'kasi_pemerintahan_review'
+                && blank($locked->no_kk)
+            ) {
+                throw ValidationException::withMessages([
+                    'no_kk' => Permohonan::NOMOR_KK_REQUIRED_MESSAGE,
+                ]);
+            }
+
             $this->assertRequiredDocumentsReady(
                 $locked,
                 requireReviewed: $stage === DocumentReview::STAGE_KASI_PEMERINTAHAN
