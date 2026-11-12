@@ -251,16 +251,16 @@ class TemplateSuratSeeder extends Seeder
 
                 Magelang, {{ tanggal }}
 
+                Tercatat di registrasi Kelurahan
+                Nomor : {{ nomor_surat }}
+                Tanggal : {{ tanggal }}
+
                 [[DECLARANT_SIGNATURE_BEGIN]]
                 Yang Membuat Pernyataan
                 [[RUANG_TTD_PERNYATAAN]]
                 Materai 10000
                 {{ nama_lengkap }}
                 [[DECLARANT_SIGNATURE_END]]
-
-                Tercatat di registrasi Kelurahan
-                Nomor : {{ nomor_surat }}
-                Tanggal : {{ tanggal }}
                 TEXT
             ],
 
