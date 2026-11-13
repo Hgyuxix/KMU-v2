@@ -200,6 +200,8 @@
 .status-tracker-item {
     position: relative;
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
     flex: 1 0 132px;
     gap: 0.55rem;
     min-width: 132px;
@@ -211,7 +213,7 @@
     position: absolute;
     top: 0.7rem;
     left: calc(1.4rem + 0.65rem);
-    width: calc(100% - 1.4rem);
+    right: -0.65rem;
     height: 2px;
     background: var(--kmu-outline-variant);
     content: "";
@@ -237,7 +239,7 @@
     align-content: start;
     gap: 0.18rem;
     min-width: 0;
-    padding: 0.1rem 0 0.25rem;
+    padding: 0 0 0.25rem;
 }
 
 .status-tracker-label {
@@ -306,8 +308,9 @@
 }
 
 .status-tracker-compact .status-tracker-item:not(:last-child)::after {
+    top: 0.6rem;
     left: calc(1.2rem + 0.45rem);
-    width: calc(100% - 1.2rem);
+    right: -0.45rem;
 }
 
 .status-tracker-compact .status-tracker-marker {
@@ -332,17 +335,31 @@
     }
 
     .status-tracker-item {
+        flex-direction: row;
         min-width: 0;
         max-width: none;
+        flex-basis: auto;
+        padding: 0 0 1rem;
+    }
+
+    .status-tracker-compact .status-tracker-item {
+        min-width: 0;
+        flex-basis: auto;
         padding: 0 0 1rem;
     }
 
     .status-tracker-item:not(:last-child)::after {
         top: 1.2rem;
         bottom: -0.05rem;
-        left: 0.65rem;
+        right: auto;
+        left: calc(0.7rem - 1px);
         width: 2px;
         height: auto;
+    }
+
+    .status-tracker-compact .status-tracker-item:not(:last-child)::after {
+        top: 1.2rem;
+        left: calc(0.6rem - 1px);
     }
 }
 

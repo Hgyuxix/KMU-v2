@@ -123,19 +123,34 @@
                 display:flex;min-width:max-content;margin:0;padding:0;list-style:none
             }
             .tracker-screen-only .status-tracker-item{
-                position:relative;display:flex;flex:0 0 125px;gap:8px;min-width:125px;max-width:180px;padding:0 8px
+                position:relative;display:flex;flex-direction:column;align-items:flex-start;
+                flex:0 0 125px;gap:6px;min-width:125px;max-width:180px;padding:0 8px
             }
             .tracker-screen-only .status-tracker-item:not(:last-child)::after{
-                position:absolute;top:11px;left:34px;width:calc(100% - 34px);height:2px;background:#c4c6cf;content:""
+                position:absolute;top:11px;left:30px;right:-8px;height:2px;background:#c4c6cf;content:""
             }
             .tracker-screen-only .status-tracker-marker{
                 z-index:1;display:grid;flex:0 0 22px;width:22px;height:22px;place-items:center;
                 border:2px solid #74777f;border-radius:50%;background:#fff;color:#43474e;font-size:12px;font-weight:800
             }
-            .tracker-screen-only .status-tracker-content{display:grid;align-content:start;gap:3px;min-width:0;padding-top:2px}
+            .tracker-screen-only .status-tracker-content{display:grid;align-content:start;gap:3px;min-width:0}
             .tracker-screen-only .status-tracker-label{color:#191c1e;font-size:11px;line-height:1.35}
             .tracker-screen-only .status-tracker-meta,
             .tracker-screen-only .status-tracker-details{color:#43474e;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+            .tracker-screen-only .status-tracker-details{max-width:14rem;white-space:pre-line}
+            .tracker-screen-only .status-tracker-compact{max-width:360px;padding:8px}
+            .tracker-screen-only .status-tracker-compact .status-tracker-item{
+                flex-basis:112px;min-width:112px;padding:0 7px
+            }
+            .tracker-screen-only .status-tracker-compact .status-tracker-item:not(:last-child)::after{
+                top:9.6px;left:26.2px;right:-7px
+            }
+            .tracker-screen-only .status-tracker-compact .status-tracker-marker{
+                flex-basis:19.2px;width:19.2px;height:19.2px;font-size:11px
+            }
+            .tracker-screen-only .status-tracker-compact .status-tracker-label{font-size:10px}
+            .tracker-screen-only .status-tracker-compact .status-tracker-meta,
+            .tracker-screen-only .status-tracker-compact .status-tracker-details{font-size:9px}
             .tracker-screen-only .is-done .status-tracker-marker{border-color:#198754;background:#e8f5ed;color:#176b4b}
             .tracker-screen-only .is-current .status-tracker-marker{border-color:#0d5ea6;background:#eaf3fb;color:#0d5ea6}
             .tracker-screen-only .is-rejected .status-tracker-marker{border-color:#b91c1c;background:#fee2e2;color:#991b1b}
@@ -170,9 +185,17 @@
             }
             @media (max-width:640px){
                 .tracker-screen-only .status-tracker-list{display:block;min-width:0}
-                .tracker-screen-only .status-tracker-item{min-width:0;max-width:none;padding:0 0 12px}
+                .tracker-screen-only .status-tracker-item{
+                    flex-direction:row;flex-basis:auto;min-width:0;max-width:none;padding:0 0 12px
+                }
+                .tracker-screen-only .status-tracker-compact .status-tracker-item{
+                    flex-basis:auto;min-width:0;padding:0 0 12px
+                }
                 .tracker-screen-only .status-tracker-item:not(:last-child)::after{
-                    top:20px;bottom:-1px;left:10px;width:2px;height:auto
+                    top:22px;bottom:-1px;left:10px;right:auto;width:2px;height:auto
+                }
+                .tracker-screen-only .status-tracker-compact .status-tracker-item:not(:last-child)::after{
+                    top:19.2px;left:8.6px
                 }
             }
         </style>
@@ -663,6 +686,24 @@
         <div class="tracker-screen-only" style="max-width:1200px;margin:16px auto;padding:0 20px">
             <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact />
         </div>
+        <script>
+            (function () {
+                document.querySelectorAll('.status-tracker').forEach(function (tracker) {
+                    var current = tracker.querySelector('.status-tracker-item.is-current');
+                    if (!current || tracker.scrollWidth <= tracker.clientWidth) return;
+
+                    var trackerBounds = tracker.getBoundingClientRect();
+                    var currentBounds = current.getBoundingClientRect();
+                    var visibleLeft = trackerBounds.left + tracker.clientLeft;
+                    var visibleRight = visibleLeft + tracker.clientWidth;
+                    if (currentBounds.left < visibleLeft || currentBounds.right > visibleRight) {
+                        var delta = currentBounds.left + currentBounds.width / 2
+                            - (visibleLeft + tracker.clientWidth / 2);
+                        tracker.scrollTo({ left: tracker.scrollLeft + delta, behavior: 'smooth' });
+                    }
+                });
+            })();
+        </script>
 
         @if($canPrint || filled($surat))
         <div class="paper">
