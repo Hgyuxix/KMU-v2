@@ -116,7 +116,7 @@
                     id="kelurahan-wrapper"
                 >
                     <label for="kelurahan_id">
-                        Kelurahan <span>*</span>
+                        Kelurahan
                     </label>
 
                     <select
@@ -136,7 +136,27 @@
                     </select>
 
                     <div class="hint">
-                        Wajib dipilih untuk akun FO, Kasi Pemerintahan, dan Lurah.
+                        Wajib untuk FO, Kasi Pemerintahan, dan Lurah. Opsional untuk role lainnya.
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="nip">
+                        NIP
+                    </label>
+
+                    <input
+                        id="nip"
+                        type="text"
+                        name="nip"
+                        value="{{ old('nip', $user->nip) }}"
+                        maxlength="18"
+                        inputmode="numeric"
+                        pattern="[0-9]{18}"
+                    >
+
+                    <div class="hint">
+                        Wajib untuk Lurah dan Camat; jika diisi harus 18 angka.
                     </div>
                 </div>
 
@@ -203,18 +223,12 @@
 
     <script>
         const role = document.getElementById('role');
-        const wrapper = document.getElementById('kelurahan-wrapper');
         const kelurahan = document.getElementById('kelurahan_id');
+        const nip = document.getElementById('nip');
 
         function updateKelurahanField() {
-            const isKelurahan = ['fo', 'kasi_pemerintahan', 'lurah'].includes(role.value);
-
-            wrapper.style.display = isKelurahan ? 'block' : 'none';
-            kelurahan.required = isKelurahan;
-
-            if (!isKelurahan) {
-                kelurahan.value = '';
-            }
+            kelurahan.required = ['fo', 'kasi_pemerintahan', 'lurah'].includes(role.value);
+            nip.required = ['lurah', 'camat'].includes(role.value);
         }
 
         role.addEventListener('change', updateKelurahanField);

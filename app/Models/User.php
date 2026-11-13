@@ -26,6 +26,7 @@ class User extends Authenticatable
         'password',
         'role',
         'kelurahan_id',
+        'nip',
         'is_active',
     ];
 

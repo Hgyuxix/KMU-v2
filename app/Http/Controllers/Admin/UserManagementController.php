@@ -12,6 +12,8 @@ class UserManagementController extends Controller
 {
     private const WARD_ROLES = ['fo', 'kasi_pemerintahan', 'lurah'];
 
+    private const NIP_REQUIRED_ROLES = ['lurah', 'camat'];
+
     private const ASSIGNABLE_ROLES = [
         'fo', 'kasi_pemerintahan', 'lurah', 'kasi_umum', 'sekcam', 'camat',
     ];
@@ -66,11 +68,13 @@ class UserManagementController extends Controller
                 Rule::requiredIf(fn () => in_array($request->input('role'), self::WARD_ROLES, true)),
                 'exists:kelurahans,id',
             ],
-        ]);
 
-        if (!in_array($data['role'], self::WARD_ROLES, true)) {
-            $data['kelurahan_id'] = null;
-        }
+            'nip' => [
+                Rule::requiredIf(fn () => in_array($request->input('role'), self::NIP_REQUIRED_ROLES, true)),
+                'nullable',
+                'regex:/\A[0-9]{18}\z/',
+            ],
+        ]);
 
         $data['is_active'] = true;
 
@@ -130,6 +134,12 @@ class UserManagementController extends Controller
                 'exists:kelurahans,id',
             ],
 
+            'nip' => [
+                Rule::requiredIf(fn () => in_array($request->input('role'), self::NIP_REQUIRED_ROLES, true)),
+                'nullable',
+                'regex:/\A[0-9]{18}\z/',
+            ],
+
             'password' => [
                 'nullable',
                 'string',
@@ -137,10 +147,6 @@ class UserManagementController extends Controller
                 'confirmed',
             ],
         ]);
-
-        if (!in_array($data['role'], self::WARD_ROLES, true)) {
-            $data['kelurahan_id'] = null;
-        }
 
         if (empty($data['password'])) {
             unset($data['password']);
