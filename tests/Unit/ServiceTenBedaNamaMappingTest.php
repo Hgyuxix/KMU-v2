@@ -10,6 +10,7 @@ use App\Services\NikEncryptionService;
 use App\Services\PermohonanDocumentService;
 use App\Services\PermohonanService;
 use App\Services\SuratGenerator;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\Support\Facades\Validator;
 use ReflectionMethod;
@@ -17,6 +18,8 @@ use Tests\TestCase;
 
 class ServiceTenBedaNamaMappingTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const SERVICE_TEN_TEMPLATE = <<<'TEXT'
 Saya yang bertanda tangan di bawah ini:
 

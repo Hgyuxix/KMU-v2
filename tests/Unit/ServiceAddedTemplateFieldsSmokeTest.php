@@ -10,6 +10,7 @@ use App\Services\NikEncryptionService;
 use App\Services\PermohonanDocumentService;
 use App\Services\PermohonanService;
 use App\Services\SuratGenerator;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ViewErrorBag;
 use ReflectionMethod;
@@ -17,6 +18,8 @@ use Tests\TestCase;
 
 class ServiceAddedTemplateFieldsSmokeTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const SERVICE_IDS = [3, 4, 5, 6, 11, 14, 15];
 
     private const LEGACY_REQUIRED_FIELDS = [

@@ -6,6 +6,7 @@ use App\Models\Layanan;
 use App\Models\Permohonan;
 use App\Services\NikEncryptionService;
 use App\Services\SuratGenerator;
+use App\Services\SignerAccountResolver;
 use Database\Seeders\KelurahanSeeder;
 use Database\Seeders\LayananSeeder;
 use Database\Seeders\PersyaratanSeeder;
@@ -126,11 +127,17 @@ class DummySuratPrintTest extends TestCase
                     });
 
                     $surat = app(SuratGenerator::class)->generate($p);
+                    $previewPermohonan = $p->fresh(['layanan.templateSurat', 'kelurahan']);
+                    $signerResolver = app(SignerAccountResolver::class);
+                    $lurahResolution = $signerResolver->lurahFor($previewPermohonan);
 
                     $html = view('permohonan.preview', [
-                        'permohonan' => $p->fresh(['layanan.templateSurat', 'kelurahan']),
+                        'permohonan' => $previewPermohonan,
                         'surat'      => $surat,
                         'verificationUrl' => null,
+                        'lurahResolution' => $lurahResolution,
+                        'camatResolution' => $signerResolver->camat(),
+                        'hasLurahData' => $lurahResolution->isReady(),
                     ])->render();
 
                     if (preg_match_all('/\{\{.*?\}\}|\[\[.*?\]\]/s', $html, $matches)) {

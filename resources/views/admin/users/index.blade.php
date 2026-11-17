@@ -47,9 +47,6 @@
             <a class="primary-btn" href="{{ route('admin.users.create') }}">
                 + Tambah Akun
             </a>
-            <a class="primary-btn" href="{{ route('admin.kelurahan.pejabat.index') }}">
-                Data Pejabat Kelurahan
-            </a>
         </div>
 
         <section class="dashboard-panel">

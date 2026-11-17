@@ -41,6 +41,14 @@ class UserManagementTest extends TestCase
                 ->assertSessionHasErrors('kelurahan_id');
         }
 
+        $invalidScope = $this->accountPayload('fo');
+        $invalidScope['kelurahan_id'] = 999999;
+        $this->actingAs($admin)
+            ->from(route('admin.users.create'))
+            ->post(route('admin.users.store'), $invalidScope)
+            ->assertRedirect(route('admin.users.create'))
+            ->assertSessionHasErrors('kelurahan_id');
+
         foreach (['fo', 'kasi_pemerintahan', 'lurah'] as $role) {
             $payload = $this->accountPayload($role);
             $payload['kelurahan_id'] = $kelurahan->id;
@@ -80,6 +88,14 @@ class UserManagementTest extends TestCase
         $camat['email'] = 'scoped-camat@example.test';
         $camat['kelurahan_id'] = $kelurahan->id;
         $camat['nip'] = str_repeat('4', 18);
+
+        $invalidCamatScope = $camat;
+        $invalidCamatScope['kelurahan_id'] = 999999;
+        $this->actingAs($admin)
+            ->from(route('admin.users.create'))
+            ->post(route('admin.users.store'), $invalidCamatScope)
+            ->assertRedirect(route('admin.users.create'))
+            ->assertSessionHasErrors('kelurahan_id');
 
         $this->actingAs($admin)
             ->post(route('admin.users.store'), $camat)
@@ -159,6 +175,28 @@ class UserManagementTest extends TestCase
             ->get(route('admin.users.edit', $user))
             ->assertOk()
             ->assertSee('name="nip"', false);
+
+        $this->actingAs($admin)
+            ->from(route('admin.users.edit', $user))
+            ->patch(route('admin.users.update', $user), [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => 'lurah',
+                'nip' => str_repeat('7', 18),
+            ])
+            ->assertRedirect(route('admin.users.edit', $user))
+            ->assertSessionHasErrors('kelurahan_id');
+
+        $this->actingAs($admin)
+            ->from(route('admin.users.edit', $user))
+            ->patch(route('admin.users.update', $user), [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => 'camat',
+                'kelurahan_id' => $kelurahan->id,
+            ])
+            ->assertRedirect(route('admin.users.edit', $user))
+            ->assertSessionHasErrors('nip');
 
         $this->actingAs($admin)
             ->patch(route('admin.users.update', $user), [

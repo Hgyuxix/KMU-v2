@@ -15,6 +15,7 @@ use App\Services\PermohonanDocumentService;
 use App\Services\PermohonanService;
 use App\Services\PermohonanTimeline;
 use App\Services\SuratGenerator;
+use App\Services\SignerAccountResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Throwable;
@@ -413,7 +414,8 @@ class PermohonanController extends Controller
         Permohonan $permohonan,
         SuratGenerator $suratGenerator,
         ApprovalStageService $workflow,
-        PermohonanTimeline $timeline
+        PermohonanTimeline $timeline,
+        SignerAccountResolver $signerResolver
     ) {
         abort_if($permohonan->status === 'ditolak', 403);
 
@@ -471,20 +473,32 @@ class PermohonanController extends Controller
             '/\{\{\s*(?:nama_lurah|nip_lurah)\s*\}\}/',
             (string) $permohonan->layanan->templateSurat?->isi_template
         ) === 1;
-        $hasLurahData = filled($permohonan->kelurahan?->nama_lurah)
-            && filled($permohonan->kelurahan?->nip_lurah);
+        $template = (string) $permohonan->layanan->templateSurat?->isi_template;
+        $usesCamatSignature = $permohonan->layanan->alur_tte === 'lurah_dan_camat'
+            && preg_match(
+                '/\{\{\s*(?:nama_pejabat|nip_pejabat)\s*\}\}/',
+                $template
+            ) === 1;
+        $lurahResolution = $signerResolver->lurahFor($permohonan);
+        $camatResolution = $signerResolver->camat();
+        $hasLurahData = $lurahResolution->isReady();
 
+        $signerProblems = [];
+        if ($usesLurahSignature && !$lurahResolution->isReady()) {
+            $signerProblems[] = $lurahResolution->reason;
+        }
         if (
-            $isFoFinalization
-                && $usesLurahSignature
-                && (
-                    blank($permohonan->kelurahan?->nama_lurah)
-                    || blank($permohonan->kelurahan?->nip_lurah)
-                )
+            ($usesLurahSignature || $usesCamatSignature || $hasLurahData)
+            && $permohonan->layanan->alur_tte === 'lurah_dan_camat'
+            && !$camatResolution->isReady()
         ) {
+            $signerProblems[] = $camatResolution->reason;
+        }
+
+        if ($isFinalPrint && $signerProblems !== []) {
             return response()->view(
                 'errors.pejabat-belum-diisi',
-                [],
+                ['message' => 'Data penandatangan belum lengkap: ' . implode('; ', $signerProblems) . '.'],
                 422
             );
         }
@@ -536,7 +550,9 @@ class PermohonanController extends Controller
                 'surat',
                 'verificationUrl',
                 'usesLurahSignature',
-                'hasLurahData'
+                'hasLurahData',
+                'lurahResolution',
+                'camatResolution'
             )
         );
     }

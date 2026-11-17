@@ -55,14 +55,16 @@ Kedua patch hanya untuk database yang sudah berjalan; instalasi baru **tidak** p
 
 Tombol **“Bubuhkan TTE”** saat ini masih simulasi persetujuan/alur aplikasi, bukan tanda tangan elektronik atau integrasi BSrE. Perlakukan sebagai simulasi sampai integrasi BSrE benar-benar dipasang dan diverifikasi.
 
-Data nama dan NIP lurah diisi melalui aplikasi oleh admin:
+Data penandatangan dibuat dan dikelola sebagai akun melalui **Manajemen Akun**:
 
-1. Login dengan akun ber-role `admin`.
-2. Buka **Data Pejabat Kelurahan** dari halaman Manajemen Akun.
-3. Isi nama lurah dan NIP 18 angka untuk masing-masing kelurahan, lalu pilih **Simpan Data Lurah**.
-4. Ulangi untuk kelima kelurahan. Setiap perubahan dicatat bersama akun admin, kelurahan, serta nilai yang berubah sebelum dan sesudah.
+1. Buat akun ber-role `lurah` dan pilih Kelurahan penempatannya; NIP wajib 18 angka.
+2. Buat akun ber-role `camat`; scope Kelurahan boleh kosong atau dipilih, dan NIP wajib 18 angka.
+3. Hanya satu akun aktif Lurah per Kelurahan dan satu akun aktif Camat yang dapat menjadi sumber penandatangan. Nonaktifkan akun lama sebelum membuat pengganti.
+4. Untuk mengganti pejabat, nonaktifkan akun pejabat lama lalu buat akun baru dengan role, penempatan, nama, dan NIP yang sesuai.
 
-Cetak pada tahap `fo_finalisasi` akan ditolak dengan pesan “Data pejabat kelurahan belum diisi, hubungi admin” apabila template surat menggunakan tanda tangan lurah dan nama atau NIP-nya belum lengkap. Preview draft tetap tersedia dengan penanda draft. Kolom sekretaris tidak diubah oleh halaman ini. File JSON referensi tidak berisi data pengguna, permohonan, dokumen, atau audit. Template layanan 7 tetap memakai urutan lama sampai pihak kecamatan memutuskan perubahan.
+Migration `users.nip` wajib dijalankan pada database aplikasi yang sedang berjalan sebelum akun pejabat dikelola. Migration hanya ditambahkan pada repo dalam perubahan ini dan belum dijalankan. Data penandatangan dibaca dari akun aktif, bukan dari kolom pejabat di tabel Kelurahan atau konfigurasi `penandatangan.php`. Data historis `audit_log_data_master` dan kolom pejabat `kelurahans.*` tidak dihapus.
+
+Cetak final ditolak apabila penandatangan yang dibutuhkan tidak ditemukan, NIP belum diisi, atau ada lebih dari satu akun aktif; pesan penolakan menyebut penyebabnya. Preview draft tetap tersedia dengan penanda draft. Celah operasional: cetak ulang surat lama setelah pejabat berganti akan memakai nama dan NIP pejabat yang aktif saat cetak ulang, bukan snapshot pejabat saat surat pertama kali dicetak. File JSON referensi tidak berisi data pengguna, permohonan, dokumen, atau audit. Template layanan 7 tetap memakai urutan lama sampai pihak kecamatan memutuskan perubahan.
 
 ## Aturan pencabutan surat
 

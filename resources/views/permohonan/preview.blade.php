@@ -216,21 +216,17 @@
         $kelurahanName = $permohonan->kelurahan?->nama
             ?? '[NAMA KELURAHAN BELUM DIISI]';
 
-        $lurahName = $permohonan->kelurahan?->nama_lurah
-            ?? '[NAMA LURAH BELUM DIISI]';
+        $lurahName = $lurahResolution->user?->name
+            ?: '[NAMA LURAH BELUM DIISI]';
 
-        $lurahNip = $permohonan->kelurahan?->nip_lurah
-            ?? '[NIP LURAH BELUM DIISI]';
+        $lurahNip = $lurahResolution->user?->nip
+            ?: '[NIP LURAH BELUM DIISI]';
 
-        $camatName = config(
-            'penandatangan.nama',
-            '[NAMA CAMAT BELUM DIISI]'
-        );
+        $camatName = $camatResolution->user?->name
+            ?: '[NAMA CAMAT BELUM DIISI]';
 
-        $camatNip = config(
-            'penandatangan.nip',
-            '[NIP CAMAT BELUM DIISI]'
-        );
+        $camatNip = $camatResolution->user?->nip
+            ?: '[NIP CAMAT BELUM DIISI]';
 
         $camatJabatan = config(
             'penandatangan.jabatan',
@@ -244,10 +240,7 @@
                 (string) $permohonan->layanan->templateSurat?->isi_template
             ) === 1
         );
-        $hasLurahData = $hasLurahData ?? (
-            filled($permohonan->kelurahan?->nama_lurah)
-            && filled($permohonan->kelurahan?->nip_lurah)
-        );
+        $hasLurahData = $hasLurahData ?? $lurahResolution->isReady();
         $showLurahSignature = $usesLurahSignature
             || $hasLurahData
             || !$isFoFinalization;

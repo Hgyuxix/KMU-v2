@@ -27,7 +27,7 @@ Jumlah field form di bawah menghitung field tambahan pada `config/surat.php`; id
 
 ### Sumber dan ejaan placeholder
 
-- Nilai umum dari pemohon: `nama_lengkap`, `nik` (didekripsi), `tanggal_lahir`, `rt`, dan `rw`. `nomor_surat` berasal dari penerbitan; `tanggal` memakai tanggal saat render. `nama_lurah`, `nip_lurah`, dan `nama_kelurahan` berasal dari kelurahan, sedangkan `nama_kecamatan` diisi konstan sebagai “Magelang Utara”. Generator menyediakan fallback untuk data kelurahan yang kosong.
+- Nilai umum dari pemohon: `nama_lengkap`, `nik` (didekripsi), `tanggal_lahir`, `rt`, dan `rw`. `nomor_surat` berasal dari penerbitan; `tanggal` memakai tanggal saat render. `nama_lurah` dan `nip_lurah` berasal dari satu akun Lurah aktif yang memiliki scope kelurahan permohonan; `nama_pejabat` dan `nip_pejabat` berasal dari satu akun Camat aktif. Data yang tidak ada, NIP kosong, atau akun aktif ganda dianggap belum lengkap. `nama_kelurahan` berasal dari kelurahan, sedangkan `nama_kecamatan` diisi konstan sebagai “Magelang Utara”.
 - Field tambahan pada `data_surat` dipetakan langsung bila nama key sama. Pengecualian yang berbeda ejaannya ditangani eksplisit oleh generator:
   - Layanan 10: `nama_ktp` dari `nama_lengkap`, `nomor_ktp` dari NIK, `nomor_kk` dari `no_kk`; `nama_sertifikat` dari `nama_lain`; `nomor_sertifikat` dari `nomor_dokumen_perbedaan`.
   - Layanan 11: `lama_usaha` dihitung dari `tanggal_berdiri_usaha`.

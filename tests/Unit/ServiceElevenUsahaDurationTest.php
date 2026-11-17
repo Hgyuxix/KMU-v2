@@ -11,6 +11,7 @@ use App\Services\PermohonanDocumentService;
 use App\Services\PermohonanService;
 use App\Services\SuratGenerator;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Validator;
 use ReflectionMethod;
@@ -18,6 +19,8 @@ use Tests\TestCase;
 
 class ServiceElevenUsahaDurationTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function tearDown(): void
     {
         Carbon::setTestNow();

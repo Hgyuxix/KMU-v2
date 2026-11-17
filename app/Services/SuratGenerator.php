@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Permohonan;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
+use App\Services\SignerAccountResolver;
 
 /**
  * Menghasilkan TEKS POLOS. Escape HTML dilakukan oleh view
@@ -115,17 +116,13 @@ class SuratGenerator
             $permohonan->nik
         );
 
-        $namaPejabat = config('penandatangan.nama')
-            ?: '[NAMA CAMAT BELUM DIISI]';
-
-        $nipPejabat = config('penandatangan.nip')
-            ?: '[NIP CAMAT BELUM DIISI]';
-
-        $namaLurah = $permohonan->kelurahan?->nama_lurah
-            ?: '[NAMA LURAH BELUM DIISI]';
-
-        $nipLurah = $permohonan->kelurahan?->nip_lurah
-            ?: '[NIP LURAH BELUM DIISI]';
+        $signerResolver = app(SignerAccountResolver::class);
+        $camat = $signerResolver->camat();
+        $lurah = $signerResolver->lurahFor($permohonan);
+        $namaPejabat = $camat->user?->name ?: '[NAMA CAMAT BELUM DIISI]';
+        $nipPejabat = $camat->user?->nip ?: '[NIP CAMAT BELUM DIISI]';
+        $namaLurah = $lurah->user?->name ?: '[NAMA LURAH BELUM DIISI]';
+        $nipLurah = $lurah->user?->nip ?: '[NIP LURAH BELUM DIISI]';
 
         $replacements = [
             '{{ nomor_surat }}' => (string) $nomorSurat,
@@ -145,11 +142,11 @@ class SuratGenerator
             '{{ tanggal }}' => now()
                 ->translatedFormat('d F Y'),
 
-            // Identitas Camat TTE: satu sumber dari config.
+            // Identitas Camat berasal dari satu akun aktif ber-role Camat.
             '{{ nama_pejabat }}' => (string) $namaPejabat,
             '{{ nip_pejabat }}' => (string) $nipPejabat,
 
-            // Identitas Lurah berasal dari kelurahan yang menangani surat.
+            // Identitas Lurah berasal dari akun aktif pada kelurahan permohonan.
             '{{ nama_lurah }}' => (string) $namaLurah,
             '{{ nip_lurah }}' => (string) $nipLurah,
             '{{ nama_kelurahan }}' => (string) (

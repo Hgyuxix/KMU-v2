@@ -8,10 +8,13 @@ use App\Models\Permohonan;
 use App\Models\TemplateSurat;
 use App\Services\NikEncryptionService;
 use App\Services\SuratGenerator;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ServiceSixteenSuratGeneratorTest extends TestCase
 {
+    use RefreshDatabase;
+
     private const SERVICE_SIXTEEN_TEMPLATE = <<<'TEXT'
 Yang bertanda tangan dibawah ini Lurah {{ nama_kelurahan }} Kec. Magelang Utara Kota Magelang menerangkan dengan sesungguhnya :
 
