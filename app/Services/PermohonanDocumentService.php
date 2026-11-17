@@ -213,7 +213,7 @@ class PermohonanDocumentService
         string $originalName,
         string $extension
     ): DokumenPersyaratan {
-        if (!$this->isReadableFile($tempPath)) {
+        if (!is_file($tempPath) || !is_readable($tempPath)) {
             throw new DocumentStorageException(
                 'Berkas sementara hasil OCR tidak ditemukan atau tidak dapat dibaca.'
             );
@@ -378,31 +378,12 @@ class PermohonanDocumentService
 
     private function hashFile(?string $path): ?string
     {
-        if (!$this->isReadableFile($path)) {
+        if (!$path || !is_file($path) || !is_readable($path)) {
             return null;
         }
 
         $hash = hash_file('sha256', $path);
 
         return $hash === false ? null : $hash;
-    }
-
-    private function isReadableFile(?string $path): bool
-    {
-        if (!$path || !is_file($path)) {
-            return false;
-        }
-
-        if (is_readable($path)) {
-            return true;
-        }
-
-        $handle = @fopen($path, 'r');
-        if ($handle !== false) {
-            fclose($handle);
-            return true;
-        }
-
-        return false;
     }
 }

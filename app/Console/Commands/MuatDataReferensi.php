@@ -92,7 +92,7 @@ class MuatDataReferensi extends Command
                 .$table
                 .'.json';
 
-            if (! is_file($path) || (! is_readable($path) && @fopen($path, 'r') === false)) {
+            if (! is_file($path) || ! is_readable($path)) {
                 throw new InvalidArgumentException("File referensi tidak ditemukan atau tidak dapat dibaca: {$path}");
             }
 
