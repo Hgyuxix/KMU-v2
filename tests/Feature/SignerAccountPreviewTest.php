@@ -197,10 +197,12 @@ class SignerAccountPreviewTest extends TestCase
             'rw' => '02',
             'status' => 'diajukan',
             'current_stage' => $stage,
-            'nomor_surat' => $stage === 'fo_finalisasi'
-                ? '470/' . str_pad((string) (Permohonan::query()->count() + 1), 4, '0', STR_PAD_LEFT) . '/KMU/2026'
-                : null,
+            'nomor_surat' => null,
         ]);
+
+        if ($stage === 'fo_finalisasi') {
+            app(\App\Services\NomorSuratService::class)->alokasi($permohonan);
+        }
 
         return [$fo, $permohonan, $kelurahan];
     }

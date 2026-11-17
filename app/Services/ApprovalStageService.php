@@ -30,6 +30,12 @@ class ApprovalStageService
         'camat' => 'camat_oleh',
     ];
 
+    public function __construct(
+        protected ?NomorSuratService $nomorSuratService = null
+    ) {
+        $this->nomorSuratService ??= app(NomorSuratService::class);
+    }
+
     public function pendingFor(User $user)
     {
         $stage = self::ROLE_STAGE[$user->role] ?? null;
@@ -223,8 +229,7 @@ class ApprovalStageService
             ];
 
             if ($nextStage === 'fo_finalisasi') {
-                $stageUpdate['nomor_surat'] = $locked->nomor_surat
-                    ?? SuratGenerator::buatNomorSurat($locked);
+                $stageUpdate['nomor_surat'] = $this->nomorSuratService->alokasi($locked);
             }
 
             $locked->update($stageUpdate);
@@ -233,8 +238,7 @@ class ApprovalStageService
                 $locked->update([
                     'status' => 'selesai',
                     'current_stage' => 'selesai',
-                    'nomor_surat' => $locked->nomor_surat
-                        ?? SuratGenerator::buatNomorSurat($locked),
+                    'nomor_surat' => $this->nomorSuratService->alokasi($locked),
                     'selesai_oleh' => $user->id,
                     'selesai_at' => now(),
                     'diproses_oleh' => $locked->diproses_oleh ?? $user->id,
@@ -358,8 +362,7 @@ class ApprovalStageService
             $locked->update([
                 'status' => 'selesai',
                 'current_stage' => 'selesai',
-                'nomor_surat' => $locked->nomor_surat
-                    ?? SuratGenerator::buatNomorSurat($locked),
+                'nomor_surat' => $this->nomorSuratService->alokasi($locked),
                 'selesai_oleh' => $user->id,
                 'selesai_at' => now(),
             ]);

@@ -66,6 +66,16 @@ Migration `users.nip` wajib dijalankan pada database aplikasi yang sedang berjal
 
 Cetak final ditolak apabila penandatangan yang dibutuhkan tidak ditemukan, NIP belum diisi, atau ada lebih dari satu akun aktif; pesan penolakan menyebut penyebabnya. Preview draft tetap tersedia dengan penanda draft. Celah operasional: cetak ulang surat lama setelah pejabat berganti akan memakai nama dan NIP pejabat yang aktif saat cetak ulang, bukan snapshot pejabat saat surat pertama kali dicetak. File JSON referensi tidak berisi data pengguna, permohonan, dokumen, atau audit. Template layanan 7 tetap memakai urutan lama sampai pihak kecamatan memutuskan perubahan.
 
+### Penomoran surat berurutan tahunan
+
+Migration `2026_11_17_000000_create_nomor_surat_counters_table.php` (`nomor_surat_counters`) wajib dijalankan pada database aplikasi yang sedang berjalan. Migration hanya ditambahkan pada repo dalam perubahan ini dan belum dijalankan di database produksi.
+
+Format nomor surat resmi adalah `470/{urutan}/KMU/{tahun}` (contoh: `470/0001/KMU/2026`), berlaku satu urutan terpusat per tahun untuk seluruh kecamatan. Urutan dimulai dari `0001` setiap tanggal 1 Januari dan di-pad minimal 4 digit (nomor di atas 9999 tidak terpotong, misalnya `470/10000/KMU/2026`).
+
+Counter tahun berjalan diinisialisasi otomatis dari nomor urut terbesar yang sudah ada pada `permohonans.nomor_surat` di tahun bersangkutan, sehingga nomor baru tidak bentrok dengan nomor lama berbasis ID. Nomor surat lama yang sudah terbit tidak diubah.
+
+Celah operasional: apabila permohonan yang telah memperoleh nomor surat kemudian diminta revisi (`requestRevision`), kolom `nomor_surat` dikosongkan. Nomor yang telah dialokasikan tersebut tidak dipakai ulang oleh sistem (menjadi jeda/gap pada urutan), dan saat permohonan diajukan serta disetujui kembali, permohonan akan memperoleh nomor urut baru.
+
 ## Aturan pencabutan surat
 
 Wewenang konfirmasi ditentukan oleh `layanans.alur_tte`, bukan `penerbitan_surats.is_tte`:

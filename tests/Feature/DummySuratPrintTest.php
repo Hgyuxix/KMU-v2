@@ -86,7 +86,6 @@ class DummySuratPrintTest extends TestCase
         $nik = app(NikEncryptionService::class)->encrypt('3371010101010001'); // sesuaikan nama method bila beda
         $index = [];
         $failures = [];
-        $applicationNumber = 0;
 
         foreach (Layanan::with('templateSurat')->where('aktif', 1)->orderBy('id')->get() as $layanan) {
             if (!$layanan->templateSurat) {
@@ -107,11 +106,10 @@ class DummySuratPrintTest extends TestCase
                     'semua-field' => false,
                     'field-wajib' => true,
                 ] as $scenario => $onlyRequired) {
-                    $applicationNumber++;
                     $data = $this->dummyDataForLayanan((int) $layanan->id, $onlyRequired);
 
-                    $p = Permohonan::unguarded(function () use ($layanan, $nik, $data, $applicationNumber) {
-                        return Permohonan::create([
+                    $p = Permohonan::unguarded(function () use ($layanan, $nik, $data) {
+                        $permohonan = Permohonan::create([
                             'layanan_id'    => $layanan->id,
                             'kelurahan_id'  => \App\Models\Kelurahan::query()->value('id'),
                             'nama_lengkap'  => 'BUDI SANTOSO',
@@ -121,9 +119,10 @@ class DummySuratPrintTest extends TestCase
                             'rw'            => '002',
                             'status'        => 'selesai',
                             'current_stage' => 'selesai',
-                            'nomor_surat'   => '470/' . str_pad((string) $applicationNumber, 4, '0', STR_PAD_LEFT) . '/KMU/2026',
                             'data_surat'    => $data,
                         ]);
+                        app(\App\Services\NomorSuratService::class)->alokasi($permohonan);
+                        return $permohonan;
                     });
 
                     $surat = app(SuratGenerator::class)->generate($p);

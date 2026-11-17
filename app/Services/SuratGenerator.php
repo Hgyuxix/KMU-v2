@@ -17,12 +17,7 @@ class SuratGenerator
 {
     public static function buatNomorSurat(Permohonan $permohonan): string
     {
-        return '470/' . str_pad(
-            (string) $permohonan->id,
-            4,
-            '0',
-            STR_PAD_LEFT
-        ) . '/KMU/' . now()->format('Y');
+        return app(NomorSuratService::class)->alokasi($permohonan);
     }
 
     public function generate(Permohonan $permohonan): string

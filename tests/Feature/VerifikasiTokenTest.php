@@ -24,9 +24,7 @@ class VerifikasiTokenTest extends TestCase
     public function test_number_issuance_creates_a_random_verification_token(): void
     {
         $permohonan = $this->permohonan();
-        $number = '470/' . str_pad((string) $permohonan->id, 4, '0', STR_PAD_LEFT) . '/KMU/2026';
-
-        $permohonan->update(['nomor_surat' => $number]);
+        $number = app(\App\Services\NomorSuratService::class)->alokasi($permohonan);
 
         $token = $permohonan->fresh()->verifikasi_token;
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{24}$/', $token);
