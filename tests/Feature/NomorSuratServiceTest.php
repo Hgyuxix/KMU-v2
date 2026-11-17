@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Models\Kelurahan;
 use App\Models\Layanan;
 use App\Models\NomorSuratCounter;
+use App\Models\PenerbitanSurat;
 use App\Models\Permohonan;
 use App\Models\TemplateSurat;
 use App\Models\User;
 use App\Services\ApprovalStageService;
 use App\Services\NikEncryptionService;
 use App\Services\NomorSuratService;
+use App\Services\SuratGenerator;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -271,6 +273,72 @@ class NomorSuratServiceTest extends TestCase
         ]);
         $workflow->approve($lurah, $p->fresh());
         $this->assertSame('470/0003/KMU/2026', $p->fresh()->nomor_surat);
+    }
+
+    public function test_preview_draf_dua_kali_tidak_mengubah_counter_dan_tidak_menerbitkan_surat(): void
+    {
+        Carbon::setTestNow('2026-05-15 10:00:00');
+
+        $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Draf Test']);
+        $fo = User::factory()->create([
+            'role' => 'fo',
+            'kelurahan_id' => $kelurahan->id,
+            'is_active' => true,
+        ]);
+
+        $layanan = Layanan::create([
+            'nama' => 'Layanan Draf Test',
+            'aktif' => true,
+            'alur_tte' => 'lurah_saja',
+        ]);
+
+        TemplateSurat::create([
+            'layanan_id' => $layanan->id,
+            'judul' => 'Surat Draf Test',
+            'isi_template' => "Nomor: {{ nomor_surat }}\nNama: {{ nama_lengkap }}",
+            'aktif' => true,
+        ]);
+
+        $permohonan = Permohonan::create([
+            'layanan_id' => $layanan->id,
+            'kelurahan_id' => $kelurahan->id,
+            'nama_lengkap' => 'Warga Draf',
+            'tanggal_lahir' => '1990-01-01',
+            'nik' => app(NikEncryptionService::class)->encrypt('3371010101990001'),
+            'rt' => '01',
+            'rw' => '01',
+            'status' => 'diajukan',
+            'current_stage' => 'fo_ttd_warga',
+            'nomor_surat' => null,
+        ]);
+
+        $this->assertNull($permohonan->nomor_surat);
+        $this->assertSame(0, NomorSuratCounter::count());
+        $this->assertSame(0, PenerbitanSurat::count());
+
+        // Preview draf pertama kali
+        $response1 = $this->actingAs($fo)->get(route('permohonan.preview', $permohonan));
+        $response1->assertOk();
+        $response1->assertSee('(belum diterbitkan - menunggu persetujuan Kecamatan)');
+
+        $this->assertNull($permohonan->fresh()->nomor_surat);
+        $this->assertSame(0, NomorSuratCounter::count());
+        $this->assertSame(0, PenerbitanSurat::count());
+
+        // Preview draf kedua kali
+        $response2 = $this->actingAs($fo)->get(route('permohonan.preview', $permohonan));
+        $response2->assertOk();
+        $response2->assertSee('(belum diterbitkan - menunggu persetujuan Kecamatan)');
+
+        // Juga uji pemanggilan langsung SuratGenerator::generate
+        $generator = app(SuratGenerator::class);
+        $output = $generator->generate($permohonan->fresh());
+        $this->assertStringContainsString('(belum diterbitkan - menunggu persetujuan Kecamatan)', $output);
+
+        // Counter tetap tidak berubah, nomor_surat tetap null, tidak ada penerbitan
+        $this->assertNull($permohonan->fresh()->nomor_surat);
+        $this->assertSame(0, NomorSuratCounter::count());
+        $this->assertSame(0, PenerbitanSurat::count());
     }
 
     private function createPermohonan(): Permohonan
