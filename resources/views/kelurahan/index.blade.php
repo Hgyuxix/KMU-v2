@@ -131,7 +131,7 @@
                                             {{ $permohonan->catatan_revisi }}
                                         </div>
                                     @endif
-                                    <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact />
+                                    <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact/>
                                 </td>
                                 <td>{{ $permohonan->created_at->format('d/m/Y H:i') }}</td>
                                 <td>
@@ -155,62 +155,9 @@
                                         </a>
 
                                     @elseif($permohonan->current_stage === 'fo_finalisasi' && auth()->user()->role === 'fo')
-                                        <div style="display:grid;gap:8px;min-width:190px">
-                                            <a
-                                                class="table-link"
-                                                href="{{ route('permohonan.preview', $permohonan) }}"
-                                                target="_blank"
-                                                rel="noopener"
-                                            >
-                                                Cetak Surat ↗
-                                            </a>
-                                            @if($arsip = $permohonan->dokumenPersyaratans->first())
-                                                <a class="table-link" href="{{ route('dokumen.file', $arsip->uuid) }}">
-                                                    Arsip: {{ $arsip->file_original_name }}
-                                                </a>
-                                            @endif
-                                            <form method="POST" action="{{ route('kelurahan.pengajuan.arsip-surat.upload', $permohonan) }}" enctype="multipart/form-data">
-                                                @csrf
-                                                <label for="arsip-surat-{{ $permohonan->id }}">Unggah scan (opsional)</label>
-                                                <input id="arsip-surat-{{ $permohonan->id }}" type="file" name="arsip_surat" accept=".pdf,.jpg,.png" required>
-                                                @error('arsip_surat')
-                                                    <div class="revision-note">{{ $message }}</div>
-                                                @enderror
-                                                <button class="table-link" type="submit">Unggah Arsip</button>
-                                            </form>
-                                            <form method="POST" action="{{ route('workflow.finalize', $permohonan) }}">
-                                                @csrf
-                                                @method('PATCH')
-                                                <button class="table-link" type="submit">Selesai →</button>
-                                            </form>
-                                            @php
-                                                $penerbitanAktif = $permohonan->penerbitanSurats
-                                                    ->where('status', 'aktif')
-                                                    ->first();
-                                                $pencabutanMenunggu = $penerbitanAktif
-                                                    ? $penerbitanAktif->revocations
-                                                        ->where('status', 'menunggu_konfirmasi')
-                                                        ->isNotEmpty()
-                                                    : false;
-                                            @endphp
-
-                                            @if($penerbitanAktif && !$pencabutanMenunggu)
-                                                @if($permohonan->layanan?->alur_tte === 'tanpa_tte')
-                                                    <span role="note" class="table-link" style="color:#64748b;cursor:default">
-                                                        Pencabutan tidak tersedia untuk layanan tanpa TTE.
-                                                    </span>
-                                                @else
-                                                    <form method="POST" action="{{ route('kelurahan.pengajuan.pencabutan', $permohonan) }}">
-                                                        @csrf
-                                                        <label for="alasan-pencabutan-{{ $permohonan->id }}">Alasan pencabutan</label>
-                                                        <textarea id="alasan-pencabutan-{{ $permohonan->id }}" name="alasan" rows="2" required>{{ old('alasan') }}</textarea>
-                                                        <button class="table-link" type="submit" onclick="return confirm('Ajukan pencabutan surat ini?')">Ajukan Pencabutan →</button>
-                                                    </form>
-                                                @endif
-                                            @elseif($pencabutanMenunggu)
-                                                <span class="table-link" style="color:#c2410c;cursor:default">Pencabutan menunggu konfirmasi</span>
-                                            @endif
-                                        </div>
+                                        <a class="table-link" href="{{ route('kelurahan.pengajuan.detail', $permohonan) }}">
+                                            Lihat Detail →
+                                        </a>
 
                                     @else
                                         <a

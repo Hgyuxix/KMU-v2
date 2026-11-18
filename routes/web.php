@@ -87,6 +87,8 @@ Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
         Route::post('/kelurahan/ocr-ktp', [\App\Http\Controllers\OcrController::class, 'scanKtp'])
             ->middleware('throttle:10,1')
             ->name('kelurahan.ocr-ktp');
+        Route::get('/kelurahan/pengajuan/{permohonan}/detail', [PermohonanController::class, 'detail'])
+            ->name('kelurahan.pengajuan.detail');
     });
 
     Route::middleware('role:fo')->group(function () {

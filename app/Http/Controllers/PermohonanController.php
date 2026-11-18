@@ -409,6 +409,33 @@ class PermohonanController extends Controller
             ->with('success', 'Arsip surat berhasil diunggah.');
     }
 
+    public function detail(Permohonan $permohonan, PermohonanTimeline $timeline)
+    {
+        abort_unless(
+            auth()->user()->role === 'fo'
+                && $permohonan->kelurahan_id === auth()->user()->kelurahan_id,
+            403
+        );
+
+        $permohonan->loadMissing([
+            'layanan',
+            'penerbitanSurats.revocations',
+            'dokumenPersyaratans' => fn ($query) => $query
+                ->where('jenis', 'arsip_surat')
+                ->whereDoesntHave('dokumenPengganti'),
+        ]);
+
+        $timeline->attachTo([$permohonan]);
+
+        $arsip = $permohonan->dokumenPersyaratans->first();
+        $penerbitanAktif = $permohonan->penerbitanSurats->where('status', 'aktif')->first();
+        $pencabutanMenunggu = $penerbitanAktif
+            ? $penerbitanAktif->revocations->where('status', 'menunggu_konfirmasi')->isNotEmpty()
+            : false;
+
+        return view('kelurahan.detail', compact('permohonan', 'arsip', 'penerbitanAktif', 'pencabutanMenunggu'));
+    }
+
     public function preview(
         Request $request,
         Permohonan $permohonan,
