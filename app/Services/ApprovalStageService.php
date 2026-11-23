@@ -136,39 +136,85 @@ class ApprovalStageService
 
     public function submitToReview(User $user, Permohonan $permohonan): void
     {
-        abort_unless(
-            $user->role === 'fo' &&
-            (int) $user->kelurahan_id === (int) $permohonan->kelurahan_id &&
-            $permohonan->status === 'diajukan' &&
-            $permohonan->current_stage === 'fo_input',
-            403
-        );
+        DB::transaction(function () use ($user, $permohonan): void {
+            $locked = Permohonan::query()
+                ->lockForUpdate()
+                ->findOrFail($permohonan->id);
 
-        DB::transaction(function () use ($permohonan): void {
-            $permohonan->load(['layanan.persyaratans', 'dokumenPersyaratans']);
-            $this->assertRequiredDocumentsReady($permohonan, requireReviewed: false);
+            abort_unless(
+                $user->role === 'fo' &&
+                (int) $user->kelurahan_id === (int) $locked->kelurahan_id &&
+                $locked->status === 'diajukan' &&
+                $locked->current_stage === 'fo_input',
+                403
+            );
 
-            $permohonan->update(['current_stage' => 'kasi_pemerintahan_review']);
-            $this->ensureStageReviews($permohonan, 'kasi_pemerintahan_review');
+            $locked->load([
+                'layanan.persyaratans',
+                'dokumenPersyaratans',
+            ]);
+
+            abort_unless(
+                !$locked->layanan->requiresTtdWarga(),
+                403,
+                'Layanan ini wajib melalui tahap tanda tangan pemohon.'
+            );
+
+            $this->assertRequiredDocumentsReady(
+                $locked,
+                requireReviewed: false
+            );
+
+            $locked->update([
+                'current_stage' => 'kasi_pemerintahan_review',
+            ]);
+
+            $this->ensureStageReviews(
+                $locked,
+                'kasi_pemerintahan_review'
+            );
         });
     }
 
     public function submitTtdWargaToReview(User $user, Permohonan $permohonan): void
     {
-        abort_unless(
-            $user->role === 'fo' &&
-            (int) $user->kelurahan_id === (int) $permohonan->kelurahan_id &&
-            $permohonan->status === 'diajukan' &&
-            $permohonan->current_stage === 'fo_ttd_warga',
-            403
-        );
+        DB::transaction(function () use ($user, $permohonan): void {
+            $locked = Permohonan::query()
+                ->lockForUpdate()
+                ->findOrFail($permohonan->id);
 
-        DB::transaction(function () use ($permohonan): void {
-            $permohonan->load(['layanan.persyaratans', 'dokumenPersyaratans']);
-            $this->assertRequiredDocumentsReady($permohonan, requireReviewed: false);
+            abort_unless(
+                $user->role === 'fo' &&
+                (int) $user->kelurahan_id === (int) $locked->kelurahan_id &&
+                $locked->status === 'diajukan' &&
+                $locked->current_stage === 'fo_ttd_warga',
+                403
+            );
 
-            $permohonan->update(['current_stage' => 'kasi_pemerintahan_review']);
-            $this->ensureStageReviews($permohonan, 'kasi_pemerintahan_review');
+            $locked->load([
+                'layanan.persyaratans',
+                'dokumenPersyaratans',
+            ]);
+
+            abort_unless(
+                $locked->layanan->requiresTtdWarga(),
+                403,
+                'Layanan ini tidak memerlukan tahap tanda tangan pemohon.'
+            );
+
+            $this->assertRequiredDocumentsReady(
+                $locked,
+                requireReviewed: false
+            );
+
+            $locked->update([
+                'current_stage' => 'kasi_pemerintahan_review',
+            ]);
+
+            $this->ensureStageReviews(
+                $locked,
+                'kasi_pemerintahan_review'
+            );
         });
     }
 

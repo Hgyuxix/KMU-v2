@@ -92,10 +92,30 @@
                 text-align:center;font-size:8.5pt;line-height:1.3;
                 break-inside:avoid;page-break-inside:avoid
             }
-            /* 1 TTE (lurah_saja tanpa pemohon): kolom kanan */
-            .signer-block.lurah-only{grid-column:2}
-            /* 3 TTE: Camat di baris bawah, tengah */
-            .signer-block.camat-after-lurah{grid-column:1 / -1;justify-self:center}
+            /* Pemohon: kolom kiri, baris pertama */
+            .signer-block.applicant-beside-lurah{
+                grid-column:1;
+                grid-row:1;
+            }
+
+            /* Lurah: kolom kanan, baris pertama */
+            .signer-block.signer-lurah:not(.lurah-only){
+                grid-column:2;
+                grid-row:1;
+            }
+
+            /* Lurah tanpa pemohon: tetap di kanan */
+            .signer-block.lurah-only{
+                grid-column:2;
+                grid-row:1;
+            }
+
+            /* Camat: baris kedua, tengah */
+            .signer-block.camat-after-lurah{
+                grid-column:1 / -1;
+                grid-row:2;
+                justify-self:center;
+            }
 
             .signer-space{height:28mm} /* setara tinggi QR + margin, supaya nama sejajar */
             .tte-qr{
@@ -205,27 +225,37 @@
         @php
         $alurTte = $permohonan->layanan->alur_tte ?? 'tanpa_tte';
         $layananId = (int) $permohonan->layanan_id;
+
+        $isFoTtdWargaDraft = $permohonan->status === 'diajukan'
+            && $permohonan->current_stage === 'fo_ttd_warga';
+
         $isFoFinalization = $permohonan->status === 'diajukan'
             && $permohonan->current_stage === 'fo_finalisasi'
             && filled($permohonan->nomor_surat);
+
+        $isFinalPrint = $isFoFinalization
+            || in_array($permohonan->status, ['disetujui', 'selesai'], true);
+
         $isDraftPreview = !in_array($permohonan->status, ['disetujui', 'selesai'], true)
             && !$isFoFinalization;
-        $canPrint = in_array($permohonan->status, ['disetujui', 'selesai'], true)
+
+        $canPrint = $isFoTtdWargaDraft
+            || in_array($permohonan->status, ['disetujui', 'selesai'], true)
             || $isFoFinalization;
 
         $kelurahanName = $permohonan->kelurahan?->nama
             ?? '[NAMA KELURAHAN BELUM DIISI]';
 
-        $lurahName = $lurahResolution->user?->name
+        $lurahName = $lurahResolution->nama
             ?: '[NAMA LURAH BELUM DIISI]';
 
-        $lurahNip = $lurahResolution->user?->nip
+        $lurahNip = $lurahResolution->nip
             ?: '[NIP LURAH BELUM DIISI]';
 
-        $camatName = $camatResolution->user?->name
+        $camatName = $camatResolution->nama
             ?: '[NAMA CAMAT BELUM DIISI]';
 
-        $camatNip = $camatResolution->user?->nip
+        $camatNip = $camatResolution->nip
             ?: '[NIP CAMAT BELUM DIISI]';
 
         $camatJabatan = config(
@@ -241,10 +271,8 @@
             ) === 1
         );
         $hasLurahData = $hasLurahData ?? $lurahResolution->isReady();
-        $showLurahSignature = $usesLurahSignature
-            || $hasLurahData
-            || !$isFoFinalization;
-
+        $showLurahSignature = $isFinalPrint
+            && ($usesLurahSignature || $hasLurahData);
         $formData = $permohonan->data_surat ?? [];
 
         if (is_string($formData)) {
@@ -676,9 +704,7 @@
                 <button class="btn" onclick="window.print()">🖨 Cetak Surat</button>
             @endif
         </div>
-        <div class="tracker-screen-only" style="max-width:1200px;margin:16px auto;padding:0 20px">
-            <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact />
-        </div>
+
         <script>
             (function () {
                 document.querySelectorAll('.status-tracker').forEach(function (tracker) {
@@ -722,17 +748,35 @@
             </div>
 
             <div class="closing-block">
+
                 @if($signatureDate)
                     <div class="signature-date-row">
                         {{ $signatureDate }}
                     </div>
                 @endif
 
-                @if(in_array($alurTte, ['lurah_saja', 'lurah_dan_camat'], true) && $showLurahSignature)
+                @php
+                    $showTteBlock = in_array($alurTte, ['lurah_saja', 'lurah_dan_camat'], true) && $showLurahSignature;
+                @endphp
+
+                {{-- Tanda tangan pemohon standalone: hanya saat draft (TTE belum tampil) --}}
+                @if($signatureHasApplicant && !$showTteBlock)
+                    <div class="signer-block applicant-signature">
+                        <div>{{ $signatureApplicantTitle }}</div>
+                        <div class="signer-space"></div>
+                        <div class="signer-name">
+                            {{ $signatureApplicantName }}
+                        </div>
+                    </div>
+                @endif
+
+                {{-- TTE pejabat: hanya tampil pada surat final --}}
+                @if($showTteBlock)
                     <div class="tte-signatures">
 
+                        {{-- Pemohon sejajar Lurah (kanan) pada baris pertama --}}
                         @if($signatureHasApplicant)
-                            <div class="signer-block applicant-signature">
+                            <div class="signer-block applicant-signature applicant-beside-lurah">
                                 <div>{{ $signatureApplicantTitle }}</div>
                                 <div class="signer-space"></div>
                                 <div class="signer-name">

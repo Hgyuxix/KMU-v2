@@ -108,7 +108,17 @@
                                 </td>
                                 <td>
                                     {{ $permohonan->layanan->nama }}<br>
+
                                     @include('partials.tte-badge', ['layanan' => $permohonan->layanan])
+
+                                    @if(
+                                        $permohonan->layanan?->alur_tte === 'tanpa_tte'
+                                        && $permohonan->penerbitanSurats->isNotEmpty()
+                                    )
+                                        <div class="hint" style="margin-top:6px">
+                                            Pencabutan tidak tersedia untuk layanan tanpa TTE.
+                                        </div>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="status-badge status-{{ $permohonan->status }}">
@@ -131,7 +141,7 @@
                                             {{ $permohonan->catatan_revisi }}
                                         </div>
                                     @endif
-                                    <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact/>
+                                    <x-status-tracker :steps="$permohonan->status_timeline ?? []" compact />
                                 </td>
                                 <td>{{ $permohonan->created_at->format('d/m/Y H:i') }}</td>
                                 <td>
@@ -154,11 +164,13 @@
                                             Perbaiki →
                                         </a>
 
-                                    @elseif($permohonan->current_stage === 'fo_finalisasi' && auth()->user()->role === 'fo')
+                                    @elseif(
+                                        in_array($permohonan->status, ['disetujui', 'selesai'], true)
+                                        || ($permohonan->current_stage === 'fo_finalisasi' && auth()->user()->role === 'fo')
+                                    )
                                         <a class="table-link" href="{{ route('kelurahan.pengajuan.detail', $permohonan) }}">
-                                            Lihat Detail →
+                                            Kelola Pengajuan →
                                         </a>
-
                                     @else
                                         <a
                                             class="table-link"

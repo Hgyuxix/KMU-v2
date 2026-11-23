@@ -632,8 +632,15 @@
                             name="ttd_warga[{{ $persyaratan->id }}]"
                             accept="{{ $acceptAttr }}"
                             data-max-size="{{ $persyaratan->maks_size }}"
-                            @disabled($signedCopyExists && !$signedRejectedAtStage)
-                            @required(!$signedCopyExists || $signedRejectedAtStage)
+                            @disabled(
+                                $signedCopyExists
+                                && !$signedRejectedAtStage
+                                && $permohonan->current_stage !== 'fo_ttd_warga'
+                            )
+                            @required(
+                                !$signedCopyExists
+                                || $signedRejectedAtStage
+                            )
                         >
                         <div class="dropzone-preview" id="signed-thumb-{{ $persyaratan->id }}" style="display:none"></div>
                     </div>
@@ -802,7 +809,13 @@
 
     </form>
 
-    @if($isFoDraft)
+    @if(
+        $isFoDraft
+        && (
+            !$layanan->requiresTtdWarga()
+            || $permohonan->current_stage === 'fo_ttd_warga'
+        )
+    )
         <form method="POST" action="{{ route('workflow.submit', $permohonan) }}" class="actions" style="margin-top:10px" onsubmit="return confirm('Kirim permohonan yang sudah disimpan kepada Kasi Pemerintahan?')">
             @csrf
             @method('PATCH')

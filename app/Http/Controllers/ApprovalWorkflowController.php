@@ -175,7 +175,17 @@ class ApprovalWorkflowController extends Controller
         Permohonan $permohonan,
         ApprovalStageService $workflow
     ) {
-        $workflow->submitToReview($request->user(), $permohonan);
+        if ($permohonan->current_stage === 'fo_ttd_warga') {
+            $workflow->submitTtdWargaToReview(
+                $request->user(),
+                $permohonan
+            );
+        } else {
+            $workflow->submitToReview(
+                $request->user(),
+                $permohonan
+            );
+        }
 
         return redirect()
             ->route('kelurahan.index')

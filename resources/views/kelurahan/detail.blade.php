@@ -83,23 +83,25 @@
                 </div>
             </div>
 
-            <form method="POST" action="{{ route('kelurahan.pengajuan.arsip-surat.upload', $permohonan) }}" enctype="multipart/form-data" style="margin-top:16px">
-                @csrf
-                <div class="form-group">
-                    <label for="arsip-surat-{{ $permohonan->id }}">Unggah scan arsip (opsional)</label>
-                    <input id="arsip-surat-{{ $permohonan->id }}" type="file" name="arsip_surat" accept=".pdf,.jpg,.png" required>
-                    @error('arsip_surat')
-                        <div class="revision-note">{{ $message }}</div>
-                    @enderror
-                </div>
-                <button class="secondary-btn" type="submit">Unggah Arsip</button>
-            </form>
+            @if($canComplete)
+                <form method="POST" action="{{ route('kelurahan.pengajuan.arsip-surat.upload', $permohonan) }}" enctype="multipart/form-data" style="margin-top:16px">
+                    @csrf
+                    <div class="form-group">
+                        <label for="arsip-surat-{{ $permohonan->id }}">Unggah scan arsip (opsional)</label>
+                        <input id="arsip-surat-{{ $permohonan->id }}" type="file" name="arsip_surat" accept=".pdf,.jpg,.png" required>
+                        @error('arsip_surat')
+                            <div class="revision-note">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <button class="secondary-btn" type="submit">Unggah Arsip</button>
+                </form>
 
-            <form method="POST" action="{{ route('workflow.finalize', $permohonan) }}" style="margin-top:12px">
-                @csrf
-                @method('PATCH')
-                <button class="btn-emerald" type="submit">Tandai Selesai →</button>
-            </form>
+                <form method="POST" action="{{ route('workflow.finalize', $permohonan) }}" style="margin-top:12px">
+                    @csrf
+                    @method('PATCH')
+                    <button class="btn-emerald" type="submit">Tandai Selesai →</button>
+                </form>
+            @endif
         </div>
 
         @if($penerbitanAktif && !$pencabutanMenunggu)

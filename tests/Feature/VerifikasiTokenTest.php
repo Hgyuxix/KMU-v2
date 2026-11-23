@@ -469,6 +469,12 @@ class VerifikasiTokenTest extends TestCase
             ->assertOk();
         $this->assertStringNotContainsString('tte-qr-lurah', $draftPreview->getContent());
 
+        // Siapkan master data Lurah agar blok tanda tangan TTE dapat dirender.
+        $permohonan->kelurahan->update([
+            'nama_lurah' => 'Lurah QR Test',
+            'nip_lurah' => str_repeat('1', 18),
+        ]);
+
         $permohonan->update([
             'nomor_surat' => '470/0015/KMU/2026',
             'nik' => app(\App\Services\NikEncryptionService::class)

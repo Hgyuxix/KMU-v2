@@ -20,6 +20,7 @@ abstract class TestCase extends BaseTestCase
                 . bin2hex(random_bytes(8))
                 . '.php'
         );
+        $this->setTestingEnvironmentVariable('APP_ENV', 'testing');
         $this->setTestingEnvironmentVariable('DB_CONNECTION', 'sqlite');
         $this->setTestingEnvironmentVariable('DB_DATABASE', ':memory:');
         $this->setTestingEnvironmentVariable('DB_URL', '');

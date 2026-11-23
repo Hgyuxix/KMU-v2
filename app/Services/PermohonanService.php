@@ -117,11 +117,15 @@ class PermohonanService
             && (int) $user->kelurahan_id
                 === (int) $permohonan->kelurahan_id
             && $permohonan->status === 'diajukan'
-            && $permohonan->current_stage === 'fo_input';
+            && in_array($permohonan->current_stage, [
+                'fo_input',
+                'fo_ttd_warga',
+            ], true);
 
         if ($isFoDraft) {
-            // Draft FO belum memiliki tahap reviewer peminta revisi.
-            $revisionStage = 'fo_input';
+            // FO dapat menyimpan pada kedua tahap input.
+            // Tahap ini dipakai untuk konteks penggantian dokumen.
+            $revisionStage = $permohonan->current_stage;
         } else {
             $this->authorizeRevision($request, $permohonan);
             $revisionStage = $this->latestRevisionStage($permohonan);
@@ -230,7 +234,10 @@ class PermohonanService
                         && (int) $user->kelurahan_id
                             === (int) $locked->kelurahan_id
                         && $locked->status === 'diajukan'
-                        && $locked->current_stage === 'fo_input',
+                        && in_array($locked->current_stage, [
+                            'fo_input',
+                            'fo_ttd_warga',
+                        ], true),
                         409,
                         'Status draft berubah. Muat ulang halaman sebelum menyimpan.'
                     );
@@ -256,6 +263,31 @@ class PermohonanService
                     $revisionStage,
                     !$isFoDraft
                 );
+
+                // Setelah semua dokumen TTD warga diunggah,
+                // pindahkan draft FO ke tahap tanda tangan warga.
+                if (
+                    $isFoDraft
+                    && $locked->current_stage === 'fo_input'
+                    && $layanan->requiresTtdWarga()
+                ) {
+                    $ttdRequirementIds = $layanan->ttdWargaPersyaratans()
+                        ->pluck('id');
+
+                    $allSignaturesUploaded = $ttdRequirementIds->every(
+                        fn ($persyaratanId) => $locked->dokumenPersyaratans()
+                            ->where('persyaratan_id', $persyaratanId)
+                            ->where('jenis', 'ttd_warga')
+                            ->whereDoesntHave('dokumenPengganti')
+                            ->exists()
+                    );
+
+                    if ($allSignaturesUploaded) {
+                        $locked->update([
+                            'current_stage' => 'fo_ttd_warga',
+                        ]);
+                    }
+                }
 
                 // Hanya revisi yang dikirim kembali ke tahap Kasi
                 // yang memerlukan review untuk tahap berikutnya.
@@ -1228,7 +1260,7 @@ class PermohonanService
             'status' => $permohonan->status === 'revisi' ? 'diajukan' : $permohonan->status,
             'current_stage' => $permohonan->status === 'revisi'
                 ? 'kasi_pemerintahan_review'
-                : 'fo_input',
+                : $permohonan->current_stage,
             'catatan_revisi' => null,
             'diproses_oleh' => null,
             'diproses_at' => null,
@@ -1478,7 +1510,13 @@ class PermohonanService
                         $review->status === DocumentReview::STATUS_TIDAK_SESUAI
                 );
 
-            if ($signedDocument && !$signedRejectedAtRequestingStage) {
+            $isFoTtdStage = $revisionStage === 'fo_ttd_warga';
+
+            if (
+                $signedDocument
+                && !$signedRejectedAtRequestingStage
+                && !$isFoTtdStage
+            ) {
                 abort(
                     409,
                     'Dokumen tanda tangan ini tidak ditolak pada tahap peminta revisi sehingga tidak boleh diganti.'

@@ -316,26 +316,34 @@ class NomorSuratServiceTest extends TestCase
         $this->assertSame(0, NomorSuratCounter::count());
         $this->assertSame(0, PenerbitanSurat::count());
 
-        // Preview draf pertama kali
-        $response1 = $this->actingAs($fo)->get(route('permohonan.preview', $permohonan));
-        $response1->assertOk();
-        $response1->assertSee('(belum diterbitkan - menunggu persetujuan Kecamatan)');
+        // Preview surat sebelum nomor resmi diterbitkan.
+        $response1 = $this->actingAs($fo)
+            ->get(route('permohonan.preview', $permohonan));
+
+        $response1->assertOk()
+            ->assertSee('Warga Draf')
+            ->assertSee('Nomor:');
 
         $this->assertNull($permohonan->fresh()->nomor_surat);
         $this->assertSame(0, NomorSuratCounter::count());
         $this->assertSame(0, PenerbitanSurat::count());
 
-        // Preview draf kedua kali
-        $response2 = $this->actingAs($fo)->get(route('permohonan.preview', $permohonan));
-        $response2->assertOk();
-        $response2->assertSee('(belum diterbitkan - menunggu persetujuan Kecamatan)');
+        // Preview kedua kali tetap tidak menerbitkan nomor.
+        $response2 = $this->actingAs($fo)
+            ->get(route('permohonan.preview', $permohonan));
 
-        // Juga uji pemanggilan langsung SuratGenerator::generate
+        $response2->assertOk()
+            ->assertSee('Warga Draf')
+            ->assertSee('Nomor:');
+
+        // Pemanggilan langsung SuratGenerator juga tidak menerbitkan nomor.
         $generator = app(SuratGenerator::class);
         $output = $generator->generate($permohonan->fresh());
-        $this->assertStringContainsString('(belum diterbitkan - menunggu persetujuan Kecamatan)', $output);
 
-        // Counter tetap tidak berubah, nomor_surat tetap null, tidak ada penerbitan
+        $this->assertStringContainsString('Warga Draf', $output);
+        $this->assertStringContainsString('Nomor:', $output);
+
+        // Counter tetap tidak berubah dan belum ada penerbitan resmi.
         $this->assertNull($permohonan->fresh()->nomor_surat);
         $this->assertSame(0, NomorSuratCounter::count());
         $this->assertSame(0, PenerbitanSurat::count());

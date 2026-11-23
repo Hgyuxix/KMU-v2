@@ -71,6 +71,12 @@ Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
             ->name('admin.users.update');
         Route::patch('/admin/users/{user}/toggle-status',[UserManagementController::class, 'toggleStatus'])
             ->name('admin.users.toggle-status');
+        Route::get('/admin/kelurahan/pejabat', [\App\Http\Controllers\Admin\KelurahanPejabatController::class, 'index'])
+            ->name('admin.kelurahan.pejabat.index');
+        Route::patch('/admin/kelurahan/{kelurahan}/pejabat', [\App\Http\Controllers\Admin\KelurahanPejabatController::class, 'update'])
+            ->name('admin.kelurahan.pejabat.update');
+        Route::patch('/admin/kelurahan-pejabat/camat', [\App\Http\Controllers\Admin\KelurahanPejabatController::class, 'updateCamat'])
+            ->name('admin.kelurahan.pejabat.update-camat');
     });
 
     Route::middleware('role:kelurahan,fo')->group(function () {
@@ -87,8 +93,6 @@ Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
         Route::post('/kelurahan/ocr-ktp', [\App\Http\Controllers\OcrController::class, 'scanKtp'])
             ->middleware('throttle:10,1')
             ->name('kelurahan.ocr-ktp');
-        Route::get('/kelurahan/pengajuan/{permohonan}/detail', [PermohonanController::class, 'detail'])
-            ->name('kelurahan.pengajuan.detail');
     });
 
     Route::middleware('role:fo')->group(function () {
@@ -117,6 +121,9 @@ Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
             '/kelurahan/pengajuan/{permohonan}/pencabutan',
             [PermohonanController::class, 'pencabutan']
         )->name('kelurahan.pengajuan.pencabutan');
+
+        Route::get('/kelurahan/pengajuan/{permohonan}/detail', [PermohonanController::class, 'detail'])
+            ->name('kelurahan.pengajuan.detail');
     });
 
     Route::middleware('role:kelurahan,kecamatan,fo,kasi_pemerintahan,lurah,kasi_umum,sekcam,camat')->group(function () {

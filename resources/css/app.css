@@ -66,7 +66,6 @@
 
     /* Alias protects the existing legacy --kmu-surface value declared below. */
     --kmu-theme-surface: #f7f9fb;
-
 }
 
 .kmu-theme-badge-success,
@@ -263,35 +262,37 @@
 }
 
 .status-tracker-item.is-done .status-tracker-marker {
-    border-color: var(--kmu-success);
-    background: var(--kmu-success-soft);
-    color: var(--kmu-success);
+    border-color: #198754;
+    background: #e8f5ed;
+    color: #176b4b;
 }
+
 .status-tracker-item.is-done:not(:last-child)::after {
-    background: var(--kmu-success);
+    background: #198754;
 }
 
 .status-tracker-item.is-current .status-tracker-marker {
-    border-color: var(--kmu-blue);
-    background: var(--kmu-blue-soft);
-    color: var(--kmu-blue);
+    border-color: #0d5ea6;
+    background: #eaf3fb;
+    color: #0d5ea6;
 }
 
 .status-tracker-item.is-rejected .status-tracker-marker {
-    border-color: var(--kmu-danger);
-    background: var(--kmu-danger-soft);
-    color: var(--kmu-danger);
+    border-color: #b91c1c;
+    background: #fee2e2;
+    color: #991b1b;
 }
+
 .status-tracker-item.is-rejected .status-tracker-label,
 .status-tracker-item.is-rejected .status-tracker-details {
-    color: var(--kmu-danger);
+    color: #991b1b;
 }
 
 .status-tracker-item.is-revision .status-tracker-marker,
 .status-tracker-item.is-resubmission .status-tracker-marker {
-    border-color: var(--kmu-warning);
-    background: var(--kmu-warning-soft);
-    color: var(--kmu-warning);
+    border-color: #a56d0b;
+    background: #fff7e6;
+    color: #805600;
 }
 
 .status-tracker-compact {
@@ -327,6 +328,11 @@
     font-size: 0.62rem;
 }
 
+/* Vertical status tracker */
+.status-tracker-stacked {
+    overflow-x: visible;
+}
+
 .status-tracker-stacked .status-tracker-list {
     display: block;
     min-width: 0;
@@ -334,10 +340,15 @@
 
 .status-tracker-stacked .status-tracker-item {
     flex-direction: row;
+    align-items: flex-start;
+    flex-basis: auto;
     min-width: 0;
     max-width: none;
-    flex-basis: auto;
     padding: 0 0 1rem;
+}
+
+.status-tracker-stacked .status-tracker-item:last-child {
+    padding-bottom: 0;
 }
 
 .status-tracker-stacked .status-tracker-item:not(:last-child)::after {

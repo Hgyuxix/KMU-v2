@@ -892,6 +892,18 @@ class WorkflowStageHardeningRegressionTest extends TestCase
             'nik' => app(NikEncryptionService::class)->encrypt('3371010101800001'),
         ]);
 
+        $this->assertSame('testing', app()->environment());
+
+        $this->assertTrue(
+            app()->runningInConsole(),
+            'Aplikasi tidak mendeteksi proses CLI.'
+        );
+
+        $this->assertTrue(
+            app()->runningUnitTests(),
+            'Laravel tidak mendeteksi proses sebagai unit test.'
+        );
+
         $this->actingAs($fo)
             ->get(route('permohonan.preview', $permohonan))
             ->assertOk()
@@ -991,19 +1003,24 @@ class WorkflowStageHardeningRegressionTest extends TestCase
             ->where('jenis', 'arsip_surat')
             ->sole();
         $this->assertSame('fo_finalisasi', $permohonan->fresh()->current_stage);
+
         $this->assertSame($persyaratan->id, $firstArchive->persyaratan_id);
+
         $this->assertTrue(Storage::disk('local')->exists($firstArchive->file_path));
+
         $this->assertDatabaseHas('audit_logs', [
             'permohonan_id' => $permohonan->id,
             'dokumen_persyaratan_id' => $firstArchive->id,
             'aksi' => 'arsip_surat_diunggah',
         ]);
+
         $this->actingAs($fo)
-            ->get(route('kelurahan.index'))
+            ->get(route('kelurahan.pengajuan.detail', $permohonan))
             ->assertOk()
             ->assertSee('Cetak Surat')
             ->assertSee('Unggah Arsip')
-            ->assertSee('scan-pertama.pdf');
+            ->assertSee('Arsip saat ini: scan-pertama.pdf');
+
         $this->get(route('dokumen.file', $firstArchive->uuid))->assertOk();
 
         $secondPdf = UploadedFile::fake()->createWithContent(
@@ -1016,6 +1033,11 @@ class WorkflowStageHardeningRegressionTest extends TestCase
             ->assertRedirect(route('kelurahan.index'))
             ->assertSessionHasNoErrors();
 
+        $this->get(route('kelurahan.pengajuan.detail', $permohonan))
+            ->assertOk()
+            ->assertSee('Arsip saat ini: scan-kedua.pdf')
+            ->assertDontSee('scan-pertama.pdf');
+
         $secondArchive = $permohonan->dokumenPersyaratans()
             ->where('jenis', 'arsip_surat')
             ->whereDoesntHave('dokumenPengganti')
@@ -1026,9 +1048,8 @@ class WorkflowStageHardeningRegressionTest extends TestCase
         $this->assertTrue(Storage::disk('local')->exists($secondArchive->file_path));
 
         $this->get(route('kelurahan.index'))
-            ->assertOk()
-            ->assertSee('scan-kedua.pdf')
-            ->assertDontSee('scan-pertama.pdf');
+            ->assertOk();
+
         $this->get(route('dokumen.file', $secondArchive->uuid))->assertOk();
 
         $otherKelurahan = Kelurahan::create(['nama' => 'Kelurahan Tanpa Akses Arsip']);
@@ -1099,34 +1120,71 @@ class WorkflowStageHardeningRegressionTest extends TestCase
         $this->assertSame(0, $permohonan->dokumenPersyaratans()->count());
     }
 
-    public function test_valid_citizen_signature_upload_moves_application_to_review(): void
+    public function test_fo_can_manually_submit_valid_citizen_signature_after_upload(): void
     {
         [$fo, $layanan, $kelurahan, $persyaratan] = $this->createSignatureRequirement();
-        $permohonan = $this->createPermohonan($layanan, $kelurahan, 'fo_ttd_warga');
+
+        $permohonan = $this->createPermohonan(
+            $layanan,
+            $kelurahan,
+            'fo_ttd_warga'
+        );
+
         $signedPdf = UploadedFile::fake()->createWithContent(
             'surat-pernyataan.pdf',
             "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"
         );
 
-        $this->actingAs($fo)
+        // CSRF tidak menjadi cakupan test workflow ini.
+        $this->withoutMiddleware(
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class
+        );
+
+        // FO mengunggah hasil tanda tangan warga.
+        $response = $this->actingAs($fo)
             ->post(route('kelurahan.pengajuan.ttd-warga.upload', $permohonan), [
                 'ttd_warga' => [$persyaratan->id => $signedPdf],
-            ])
-            ->assertRedirect(route('kelurahan.index'))
-            ->assertSessionHasNoErrors();
+            ]);
 
-        $this->assertSame('kasi_pemerintahan_review', $permohonan->fresh()->current_stage);
+        $response->assertRedirect(
+            route('kelurahan.pengajuan.ttd-warga', $permohonan)
+        )->assertSessionHasNoErrors();
+
+        // Upload tidak otomatis memajukan tahap.
+        $this->assertSame(
+            'fo_ttd_warga',
+            $permohonan->fresh()->current_stage
+        );
 
         $document = $permohonan->dokumenPersyaratans()->sole();
+
         $this->assertSame('ttd_warga', $document->jenis);
-        $this->assertTrue(Storage::disk('local')->exists($document->file_path));
+        $this->assertTrue(
+            Storage::disk('local')->exists($document->file_path)
+        );
+
+        // Upload belum boleh membuat review.
+        $this->assertDatabaseMissing('document_reviews', [
+            'dokumen_persyaratan_id' => $document->id,
+        ]);
+
+        // FO secara eksplisit mengirim pengajuan ke Kasi.
+        $this->actingAs($fo)
+            ->patch(route('workflow.submit', $permohonan))
+            ->assertRedirect(route('kelurahan.index'));
+
+        $this->assertSame(
+            'kasi_pemerintahan_review',
+            $permohonan->fresh()->current_stage
+        );
+
+        // Review baru dibuat setelah FO menekan tombol kirim.
         $this->assertDatabaseHas('document_reviews', [
             'dokumen_persyaratan_id' => $document->id,
             'stage' => 'kasi_pemerintahan_review',
             'status' => 'belum_dicek',
         ]);
     }
-
     public function test_kasi_pemerintahan_must_mark_signature_sesuai_before_tte_stage(): void
     {
         // The per-document check remains required for Kasi; only Lurah and Camat TTE stages skip it.

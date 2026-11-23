@@ -489,7 +489,13 @@
                 </section>
                 <div class="actions">
                     <a class="secondary-btn" href="{{ route('layanan.show',$layanan) }}">Batal</a>
-                    <button class="primary-btn" type="submit">Kirim ke Kasi Pemerintahan →</button>
+                    <button class="primary-btn" type="submit">
+                        @if($layanan->requiresTtdWarga())
+                            Simpan & Lanjut ke Tanda Tangan →
+                        @else
+                            Kirim ke Kasi Pemerintahan →
+                        @endif
+                    </button>
                 </div>
             </form>
         </main>

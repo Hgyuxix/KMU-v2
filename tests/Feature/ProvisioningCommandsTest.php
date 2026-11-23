@@ -95,17 +95,27 @@ class ProvisioningCommandsTest extends TestCase
     public function test_real_reference_import_provisions_exact_signature_gates_and_routes_service_two_through_them(): void
     {
         Storage::fake('local');
-        config(['app.nik_encryption_key' => base64_encode(str_repeat('k', 32))]);
 
+        config([
+            'app.nik_encryption_key' => base64_encode(str_repeat('k', 32)),
+        ]);
+
+        // Import seluruh data referensi.
         $this->artisan('kmu:muat-data-referensi')
             ->expectsOutputToContain('persyaratans: 151 baris')
             ->assertExitCode(0);
 
-        // The reference set had 148 rows; three new service slots bring it to 151.
+        // Data referensi lama berjumlah 148 baris.
+        // Tiga persyaratan TTD warga baru menjadikan total 151.
         $this->assertDatabaseCount('persyaratans', 151);
 
         foreach (Layanan::query()->get() as $layanan) {
-            $expectedCount = in_array((int) $layanan->id, [2, 7, 10, 14], true) ? 1 : 0;
+            $expectedCount = in_array(
+                (int) $layanan->id,
+                [2, 7, 10, 14],
+                true
+            ) ? 1 : 0;
+
             $this->assertSame(
                 $expectedCount,
                 Persyaratan::query()
@@ -122,6 +132,7 @@ class ProvisioningCommandsTest extends TestCase
             'layanan_id' => 7,
             'butuh_ttd_warga' => true,
         ]);
+
         foreach ([2 => 149, 10 => 150, 14 => 151] as $serviceId => $requirementId) {
             $this->assertDatabaseHas('persyaratans', [
                 'id' => $requirementId,
@@ -137,31 +148,42 @@ class ProvisioningCommandsTest extends TestCase
             ]);
         }
 
+        // Siapkan layanan dan persyaratan layanan nomor 2.
         $layanan = Layanan::query()->findOrFail(2);
+
         $signatureRequirement = Persyaratan::query()
             ->where('layanan_id', 2)
             ->where('aktif', true)
             ->where('butuh_ttd_warga', true)
             ->sole();
+
         $regularRequirements = Persyaratan::query()
             ->where('layanan_id', 2)
             ->where('aktif', true)
             ->where('wajib', true)
             ->where('butuh_ttd_warga', false)
             ->get();
+
         $kelurahan = Kelurahan::query()->firstOrFail();
+
         $fo = User::factory()->create([
             'role' => 'fo',
             'kelurahan_id' => $kelurahan->id,
             'is_active' => true,
         ]);
+
+        // Isi seluruh field surat berdasarkan konfigurasi layanan.
         $dataSurat = [];
+
         foreach (config('surat.2') as $key => $field) {
             $dataSurat[$key] = ($field['type'] ?? 'text') === 'select'
                 ? $field['options'][0]
                 : 'Nilai '.$key;
         }
+
+        // Unggah seluruh persyaratan reguler.
         $files = [];
+
         foreach ($regularRequirements as $requirement) {
             $files[$requirement->id] = UploadedFile::fake()->createWithContent(
                 'persyaratan-'.$requirement->id.'.pdf',
@@ -169,6 +191,7 @@ class ProvisioningCommandsTest extends TestCase
             );
         }
 
+        // FO membuat pengajuan.
         $response = $this->actingAs($fo)
             ->post(route('permohonan.store', $layanan), [
                 'nama_lengkap' => 'Pemohon Referensi',
@@ -180,10 +203,20 @@ class ProvisioningCommandsTest extends TestCase
                 'persyaratan' => $files,
             ]);
 
-        $permohonan = Permohonan::query()->where('layanan_id', 2)->sole();
-        $response->assertRedirect(route('kelurahan.pengajuan.ttd-warga', $permohonan));
-        $this->assertSame('fo_ttd_warga', $permohonan->current_stage);
+        $permohonan = Permohonan::query()
+            ->where('layanan_id', 2)
+            ->sole();
 
+        $response->assertRedirect(
+            route('kelurahan.pengajuan.ttd-warga', $permohonan)
+        );
+
+        $this->assertSame(
+            'fo_ttd_warga',
+            $permohonan->fresh()->current_stage
+        );
+
+        // FO mengunggah hasil tanda tangan warga.
         $this->actingAs($fo)
             ->post(route('kelurahan.pengajuan.ttd-warga.upload', $permohonan), [
                 'ttd_warga' => [
@@ -193,31 +226,60 @@ class ProvisioningCommandsTest extends TestCase
                     ),
                 ],
             ])
-            ->assertRedirect(route('kelurahan.index'))
+            ->assertRedirect(
+                route('kelurahan.pengajuan.ttd-warga', $permohonan)
+            )
             ->assertSessionHasNoErrors();
 
-        $this->assertSame('kasi_pemerintahan_review', $permohonan->fresh()->current_stage);
+        // Upload tidak otomatis memajukan tahap.
+        $this->assertSame(
+            'fo_ttd_warga',
+            $permohonan->fresh()->current_stage
+        );
+
         $signatureDocument = DokumenPersyaratan::query()
             ->where('permohonan_id', $permohonan->id)
             ->where('persyaratan_id', $signatureRequirement->id)
             ->sole();
+
+        // Upload belum boleh membuat review.
+        $this->assertDatabaseMissing('document_reviews', [
+            'dokumen_persyaratan_id' => $signatureDocument->id,
+        ]);
+
+        // FO secara eksplisit mengirim pengajuan ke Kasi.
+        $this->actingAs($fo)
+            ->patch(route('workflow.submit', $permohonan))
+            ->assertRedirect(route('kelurahan.index'));
+
+        $this->assertSame(
+            'kasi_pemerintahan_review',
+            $permohonan->fresh()->current_stage
+        );
+
         $this->assertDatabaseHas('document_reviews', [
             'dokumen_persyaratan_id' => $signatureDocument->id,
             'stage' => 'kasi_pemerintahan_review',
             'status' => 'belum_dicek',
         ]);
 
+        // Kasi belum boleh menyetujui sebelum dokumen TTD dinilai sesuai.
         $kasi = User::factory()->create([
             'role' => 'kasi_pemerintahan',
             'kelurahan_id' => $kelurahan->id,
             'is_active' => true,
         ]);
+
         $this->actingAs($kasi)
             ->from(route('workflow.show', $permohonan))
             ->patch(route('workflow.approve', $permohonan))
             ->assertRedirect(route('workflow.show', $permohonan))
             ->assertSessionHasErrors('dokumen');
-        $this->assertSame('kasi_pemerintahan_review', $permohonan->fresh()->current_stage);
+
+        $this->assertSame(
+            'kasi_pemerintahan_review',
+            $permohonan->fresh()->current_stage
+        );
     }
 
     public function test_reference_data_import_rejects_non_empty_reference_tables(): void

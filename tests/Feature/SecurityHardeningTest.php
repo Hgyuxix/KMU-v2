@@ -599,7 +599,7 @@ class SecurityHardeningTest extends TestCase
             'rt' => '01',
             'rw' => '02',
             'status' => 'diajukan',
-            'current_stage' => 'fo_input',
+            'current_stage' => 'fo_ttd_warga',
         ]);
 
         $response = $this->actingAs($fo)
@@ -610,7 +610,7 @@ class SecurityHardeningTest extends TestCase
             'dokumen' => 'Dokumen wajib Surat Pernyataan minimal 1 file; saat ini 0 file aktif.',
         ]);
 
-        $this->assertSame('fo_input', $permohonan->fresh()->current_stage);
+        $this->assertSame('fo_ttd_warga', $permohonan->fresh()->current_stage);
     }
 
     public function test_fo_draft_renders_and_statement_print_route_is_scoped(): void

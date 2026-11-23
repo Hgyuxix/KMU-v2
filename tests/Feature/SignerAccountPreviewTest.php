@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Kelurahan;
 use App\Models\Layanan;
+use App\Models\PejabatKecamatan;
 use App\Models\Permohonan;
 use App\Models\TemplateSurat;
 use App\Models\User;
@@ -15,146 +16,210 @@ class SignerAccountPreviewTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Replaces R8 page-management tests because signer data now comes from accounts.
-    public function test_admin_signer_page_route_is_removed(): void
+    public function test_admin_can_open_official_master_data_page(): void
     {
         $admin = User::factory()->create([
             'role' => 'admin',
             'is_active' => true,
         ]);
 
+        Kelurahan::create([
+            'nama' => 'Kelurahan Admin Pejabat',
+        ]);
+
         $this->actingAs($admin)
-            ->get('/admin/kelurahan/pejabat')
-            ->assertNotFound();
+            ->get(route('admin.kelurahan.pejabat.index'))
+            ->assertOk()
+            ->assertSee('Data Pejabat')
+            ->assertSee('Nama Camat')
+            ->assertSee('NIP Camat')
+            ->assertSee('Nama Lurah')
+            ->assertSee('NIP Lurah')
+            ->assertSee('Simpan Data Camat')
+            ->assertSee('Simpan Data Lurah');
 
         $this->actingAs($admin)
             ->get(route('admin.users.index'))
-            ->assertOk()
-            ->assertDontSee('Data Pejabat Kelurahan');
+            ->assertOk();
     }
 
-    public function test_lurah_and_camat_are_printed_from_active_accounts(): void
+    public function test_lurah_and_camat_are_printed_from_official_master_data(): void
     {
         [$fo, $permohonan, $kelurahan] = $this->createPreviewFixture(
             'fo_finalisasi',
             'lurah_dan_camat'
         );
+
+        $lurahNip = str_repeat('1', 18);
+        $camatNip = str_repeat('2', 18);
+
         $kelurahan->update([
-            'nama_lurah' => 'Pejabat Lama',
-            'nip_lurah' => str_repeat('8', 18),
+            'nama_lurah' => 'Lurah Master Data',
+            'nip_lurah' => $lurahNip,
         ]);
-        $lurah = $this->createSigner('lurah', 'Lurah Dari Akun', $kelurahan->id);
-        $camat = $this->createSigner('camat', 'Camat Dari Akun');
+
+        PejabatKecamatan::singleton()->update([
+            'nama_camat' => 'Camat Master Data',
+            'nip_camat' => $camatNip,
+        ]);
+
+        // Akun lama tidak boleh menjadi sumber data penandatangan.
+        User::factory()->create([
+            'role' => 'lurah',
+            'name' => 'Lurah Akun Lama',
+            'kelurahan_id' => $kelurahan->id,
+            'nip' => str_repeat('8', 18),
+            'is_active' => true,
+        ]);
+
+        User::factory()->create([
+            'role' => 'camat',
+            'name' => 'Camat Akun Lama',
+            'nip' => str_repeat('7', 18),
+            'is_active' => true,
+        ]);
 
         $response = $this->actingAs($fo)
             ->get(route('permohonan.preview', $permohonan))
             ->assertOk()
-            ->assertSee('Lurah Dari Akun')
-            ->assertSee('Camat Dari Akun')
-            ->assertDontSee('Pejabat Lama');
+            ->assertSee('Lurah Master Data')
+            ->assertSee('Camat Master Data')
+            ->assertDontSee('Lurah Akun Lama')
+            ->assertDontSee('Camat Akun Lama');
 
         $html = $response->getContent();
-        $this->assertTrue(str_contains($html, $lurah->nip), 'Lurah NIP should be rendered from the account.');
-        $this->assertTrue(str_contains($html, $camat->nip), 'Camat NIP should be rendered from the account.');
-        $this->assertFalse(str_contains($html, str_repeat('8', 18)));
+
+        $this->assertStringContainsString(
+            $lurahNip,
+            $html,
+            'Lurah NIP should come from kelurahans master data.'
+        );
+
+        $this->assertStringContainsString(
+            $camatNip,
+            $html,
+            'Camat NIP should come from pejabat_kecamatan master data.'
+        );
+
+        $this->assertStringNotContainsString(str_repeat('8', 18), $html);
+        $this->assertStringNotContainsString(str_repeat('7', 18), $html);
     }
 
-    public function test_inactive_signer_accounts_are_ignored(): void
+    public function test_lurah_data_is_resolved_from_application_kelurahan_only(): void
     {
-        [$fo, $permohonan, $kelurahan] = $this->createPreviewFixture('fo_finalisasi');
-        $this->createSigner('lurah', 'Lurah Nonaktif', $kelurahan->id, false);
-        $this->createSigner('lurah', 'Lurah Aktif', $kelurahan->id);
+        [$fo, $permohonan, $kelurahan] = $this->createPreviewFixture(
+            'fo_finalisasi',
+            'lurah_saja'
+        );
+
+        $kelurahan->update([
+            'nama_lurah' => 'Lurah Kelurahan Pemohon',
+            'nip_lurah' => str_repeat('3', 18),
+        ]);
+
+        $otherKelurahan = Kelurahan::create([
+            'nama' => 'Kelurahan Lain',
+            'nama_lurah' => 'Lurah Kelurahan Lain',
+            'nip_lurah' => str_repeat('4', 18),
+        ]);
+
+        $response = $this->actingAs($fo)
+            ->get(route('permohonan.preview', $permohonan))
+            ->assertOk()
+            ->assertSee('Lurah Kelurahan Pemohon')
+            ->assertDontSee('Lurah Kelurahan Lain');
+
+        $this->assertStringContainsString(
+            str_repeat('3', 18),
+            $response->getContent()
+        );
+
+        $this->assertStringNotContainsString(
+            str_repeat('4', 18),
+            $response->getContent()
+        );
+    }
+
+    public function test_final_print_rejects_missing_lurah_name_or_nip(): void
+    {
+        [$fo, $permohonan, $kelurahan] = $this->createPreviewFixture(
+            'fo_finalisasi',
+            'lurah_saja'
+        );
+
+        // Nama Lurah belum diisi.
+        $this->actingAs($fo)
+            ->get(route('permohonan.preview', $permohonan))
+            ->assertUnprocessable()
+            ->assertSee('nama Lurah kelurahan ini belum diisi');
+
+        // Nama ada, tetapi NIP belum diisi.
+        $kelurahan->update([
+            'nama_lurah' => 'Lurah Uji',
+        ]);
+
+        $this->actingAs($fo)
+            ->get(route('permohonan.preview', $permohonan))
+            ->assertUnprocessable()
+            ->assertSee('NIP Lurah kelurahan ini belum diisi');
+
+        // Nama dan NIP lengkap.
+        $kelurahan->update([
+            'nip_lurah' => str_repeat('5', 18),
+        ]);
 
         $this->actingAs($fo)
             ->get(route('permohonan.preview', $permohonan))
             ->assertOk()
-            ->assertSee('Lurah Aktif')
-            ->assertDontSee('Lurah Nonaktif');
+            ->assertSee('Lurah Uji');
     }
 
-    public function test_final_print_rejects_missing_ambiguous_or_wrong_scope_lurah(): void
-    {
-        [$fo, $permohonan, $kelurahan] = $this->createPreviewFixture('fo_finalisasi');
-
-        $this->actingAs($fo)
-            ->get(route('permohonan.preview', $permohonan))
-            ->assertUnprocessable()
-            ->assertSee('akun Lurah aktif tidak ditemukan');
-
-        $this->createSigner('lurah', 'Lurah Tanpa NIP', $kelurahan->id, true, null);
-        $this->actingAs($fo)
-            ->get(route('permohonan.preview', $permohonan))
-            ->assertUnprocessable()
-            ->assertSee('NIP akun Lurah aktif belum diisi');
-
-        User::query()->where('role', 'lurah')->delete();
-        $this->createSigner('lurah', 'Lurah Pertama', $kelurahan->id);
-        $this->createSigner('lurah', 'Lurah Kedua', $kelurahan->id);
-        $this->actingAs($fo)
-            ->get(route('permohonan.preview', $permohonan))
-            ->assertUnprocessable()
-            ->assertSee('terdapat lebih dari satu akun Lurah aktif');
-
-        User::query()->where('role', 'lurah')->delete();
-        $otherKelurahan = Kelurahan::create(['nama' => 'Kelurahan Lain']);
-        $this->createSigner('lurah', 'Lurah Kelurahan Lain', $otherKelurahan->id);
-        $this->actingAs($fo)
-            ->get(route('permohonan.preview', $permohonan))
-            ->assertUnprocessable()
-            ->assertSee('akun Lurah aktif tidak ditemukan');
-    }
-
-    public function test_final_print_rejects_camat_without_nip_or_with_multiple_active_accounts(): void
+    public function test_final_print_rejects_missing_camat_name_or_nip(): void
     {
         [$fo, $permohonan, $kelurahan] = $this->createPreviewFixture(
             'fo_finalisasi',
             'lurah_dan_camat'
         );
-        $this->createSigner('lurah', 'Lurah Uji', $kelurahan->id);
+
+        $kelurahan->update([
+            'nama_lurah' => 'Lurah Lengkap',
+            'nip_lurah' => str_repeat('6', 18),
+        ]);
+
+        $pejabat = PejabatKecamatan::singleton();
+
+        // Nama Camat belum diisi.
+        $this->actingAs($fo)
+            ->get(route('permohonan.preview', $permohonan))
+            ->assertUnprocessable()
+            ->assertSee('nama Camat belum diisi');
+
+        // Nama ada, tetapi NIP belum diisi.
+        $pejabat->update([
+            'nama_camat' => 'Camat Uji',
+        ]);
 
         $this->actingAs($fo)
             ->get(route('permohonan.preview', $permohonan))
             ->assertUnprocessable()
-            ->assertSee('akun Camat aktif tidak ditemukan');
+            ->assertSee('NIP Camat belum diisi');
 
-        $this->createSigner('camat', 'Camat Tanpa NIP', null, true, null);
-
-        $this->actingAs($fo)
-            ->get(route('permohonan.preview', $permohonan))
-            ->assertUnprocessable()
-            ->assertSee('NIP akun Camat aktif belum diisi');
-
-        User::query()->where('role', 'camat')->delete();
-        $this->createSigner('camat', 'Camat Pertama');
-        $this->createSigner('camat', 'Camat Kedua');
-
-        $this->actingAs($fo)
-            ->get(route('permohonan.preview', $permohonan))
-            ->assertUnprocessable()
-            ->assertSee('terdapat lebih dari satu akun Camat aktif');
-    }
-
-    public function test_inactive_camat_is_ignored_when_rendering_camat_signature(): void
-    {
-        [$fo, $permohonan] = $this->createPreviewFixture(
-            'fo_finalisasi',
-            'lurah_dan_camat'
-        );
-        $kelurahan = $permohonan->kelurahan;
-        $this->createSigner('lurah', 'Lurah Aktif', $kelurahan->id);
-        $this->createSigner('camat', 'Camat Nonaktif', null, false);
-        $this->createSigner('camat', 'Camat Aktif');
+        // Nama dan NIP lengkap.
+        $pejabat->update([
+            'nip_camat' => str_repeat('9', 18),
+        ]);
 
         $this->actingAs($fo)
             ->get(route('permohonan.preview', $permohonan))
             ->assertOk()
-            ->assertSee('Camat Aktif')
-            ->assertDontSee('Camat Nonaktif');
+            ->assertSee('Camat Uji');
     }
 
-    public function test_draft_preview_remains_available_without_signer_accounts(): void
+    public function test_draft_preview_remains_available_without_official_master_data(): void
     {
-        [$fo, $permohonan] = $this->createPreviewFixture('fo_ttd_warga');
+        [$fo, $permohonan] = $this->createPreviewFixture(
+            'fo_ttd_warga'
+        );
 
         $this->actingAs($fo)
             ->get(route('permohonan.preview', $permohonan))
@@ -164,35 +229,50 @@ class SignerAccountPreviewTest extends TestCase
             ->assertDontSee('Data penandatangan belum lengkap');
     }
 
-    private function createPreviewFixture(string $stage, string $alurTte = 'lurah_saja'): array
-    {
-        $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Preview R14']);
+    private function createPreviewFixture(
+        string $stage,
+        string $alurTte = 'lurah_saja'
+    ): array {
+        $kelurahan = Kelurahan::create([
+            'nama' => 'Kelurahan Preview R14',
+        ]);
+
         $fo = User::factory()->create([
             'role' => 'fo',
             'kelurahan_id' => $kelurahan->id,
             'is_active' => true,
         ]);
+
         $layanan = Layanan::create([
-            'nama' => 'Surat Penandatangan Akun',
+            'nama' => 'Surat Penandatangan Master Data',
             'aktif' => true,
             'alur_tte' => $alurTte,
         ]);
-        $template = "Surat untuk {{ nama_lengkap }}\nLURAH {{ nama_kelurahan }}\n{{ nama_lurah }}\nNIP. {{ nip_lurah }}";
+
+        $template = "Surat untuk {{ nama_lengkap }}\n"
+            . "LURAH {{ nama_kelurahan }}\n"
+            . "{{ nama_lurah }}\n"
+            . "NIP. {{ nip_lurah }}";
+
         if ($alurTte === 'lurah_dan_camat') {
             $template .= "\n{{ nama_pejabat }}\n{{ nip_pejabat }}";
         }
+
         TemplateSurat::create([
             'layanan_id' => $layanan->id,
             'judul' => 'Surat Uji',
             'isi_template' => $template,
             'aktif' => true,
         ]);
+
         $permohonan = Permohonan::create([
             'layanan_id' => $layanan->id,
             'kelurahan_id' => $kelurahan->id,
             'nama_lengkap' => 'Warga Uji',
             'tanggal_lahir' => '1995-05-05',
-            'nik' => app(NikEncryptionService::class)->encrypt('3371010101800001'),
+            'nik' => app(NikEncryptionService::class)->encrypt(
+                '3371010101800001'
+            ),
             'rt' => '01',
             'rw' => '02',
             'status' => 'diajukan',
@@ -201,25 +281,10 @@ class SignerAccountPreviewTest extends TestCase
         ]);
 
         if ($stage === 'fo_finalisasi') {
-            app(\App\Services\NomorSuratService::class)->alokasi($permohonan);
+            app(\App\Services\NomorSuratService::class)
+                ->alokasi($permohonan);
         }
 
         return [$fo, $permohonan, $kelurahan];
-    }
-
-    private function createSigner(
-        string $role,
-        string $name,
-        ?int $kelurahanId = null,
-        bool $active = true,
-        string|false|null $nip = false
-    ): User {
-        return User::factory()->create([
-            'role' => $role,
-            'name' => $name,
-            'kelurahan_id' => $kelurahanId,
-            'nip' => $nip === false ? str_repeat('9', 18) : $nip,
-            'is_active' => $active,
-        ]);
     }
 }

@@ -30,12 +30,14 @@ class PermohonanController extends Controller
             403
         );
 
-        $query = Permohonan::with(array_merge(PermohonanTimeline::eagerLoads(), [
-            'penerbitanSurats.revocations',
-            'dokumenPersyaratans' => fn ($query) => $query
-                ->where('jenis', 'arsip_surat')
-                ->whereDoesntHave('dokumenPengganti'),
-        ]))
+        $query = Permohonan::with(array_merge(
+            PermohonanTimeline::eagerLoads(),
+            [
+                'penerbitanSurats' => fn ($query) => $query
+                    ->where('status', 'aktif')
+                    ->latest('id'),
+            ]
+        ))
             ->where(
                 'kelurahan_id',
                 $request->user()->kelurahan_id
@@ -198,8 +200,7 @@ class PermohonanController extends Controller
     public function uploadTtdWarga(
         Request $request,
         Permohonan $permohonan,
-        PermohonanDocumentService $documentService,
-        ApprovalStageService $workflow
+        PermohonanDocumentService $documentService
     ) {
         abort_unless(
             $request->user()->role === 'fo' &&
@@ -211,7 +212,6 @@ class PermohonanController extends Controller
 
         $permohonan->load([
             'layanan.persyaratans' => fn ($query) => $query->where('aktif', true),
-            'dokumenPersyaratans',
         ]);
 
         $ttdPersyaratans = $permohonan->layanan
@@ -220,7 +220,9 @@ class PermohonanController extends Controller
 
         abort_if($ttdPersyaratans->isEmpty(), 404);
 
-        $rules = [];
+        $rules = [
+            'ttd_warga' => ['sometimes', 'array'],
+        ];
 
         foreach ($ttdPersyaratans as $persyaratan) {
             $mimes = collect(
@@ -233,6 +235,7 @@ class PermohonanController extends Controller
             $maxSize = (int) ($persyaratan->maks_size ?: 10240);
 
             $rules['ttd_warga.' . $persyaratan->id] = [
+                'sometimes',
                 'required',
                 'file',
                 'mimes:' . $mimes,
@@ -241,6 +244,13 @@ class PermohonanController extends Controller
         }
 
         $validated = $request->validate($rules);
+        $uploadedFiles = $validated['ttd_warga'] ?? [];
+
+        abort_if(
+            empty($uploadedFiles),
+            422,
+            'Pilih minimal satu file tanda tangan untuk diunggah.'
+        );
 
         $operationId = $documentService->beginFileOperation();
 
@@ -249,9 +259,8 @@ class PermohonanController extends Controller
                 $request,
                 $permohonan,
                 $documentService,
-                $workflow,
-                $ttdPersyaratans,
-                $validated
+                $uploadedFiles,
+                $ttdPersyaratans
             ) {
                 $locked = Permohonan::query()
                     ->lockForUpdate()
@@ -265,8 +274,24 @@ class PermohonanController extends Controller
                     403
                 );
 
-                foreach ($ttdPersyaratans as $persyaratan) {
-                    $file = $validated['ttd_warga'][$persyaratan->id];
+                foreach ($uploadedFiles as $requirementId => $file) {
+                    $persyaratan = $ttdPersyaratans->first(
+                        fn ($item) => (int) $item->id === (int) $requirementId
+                    );
+
+                    abort_unless($persyaratan, 422);
+
+                    $existingDocument = $locked->dokumenPersyaratans()
+                        ->where('persyaratan_id', $persyaratan->id)
+                        ->where('jenis', 'ttd_warga')
+                        ->whereDoesntHave('dokumenPengganti')
+                        ->exists();
+
+                    abort_if(
+                        $existingDocument,
+                        409,
+                        'Dokumen TTD sudah tersedia. Penggantian dokumen harus melalui proses revisi.'
+                    );
 
                     $documentService->store(
                         $locked,
@@ -276,11 +301,6 @@ class PermohonanController extends Controller
                         'ttd_warga'
                     );
                 }
-
-                $workflow->submitTtdWargaToReview(
-                    $request->user(),
-                    $locked
-                );
             });
 
             $documentService->commitFileOperation($operationId);
@@ -291,11 +311,63 @@ class PermohonanController extends Controller
         }
 
         return redirect()
-            ->route('kelurahan.index')
+            ->route('kelurahan.pengajuan.ttd-warga', $permohonan)
             ->with(
                 'success',
-                'Dokumen bertanda tangan berhasil diunggah dan dikirim ke Kasi Pemerintahan.'
+                'File tanda tangan berhasil disimpan. Periksa kelengkapan sebelum mengirim ke Kasi Pemerintahan.'
             );
+    }
+
+    public function detail(
+        Request $request,
+        Permohonan $permohonan,
+        PermohonanTimeline $timeline,
+        ApprovalStageService $workflow
+    ) {
+        $user = $request->user();
+
+        abort_unless(
+            $user->role === 'fo'
+                && $user->kelurahan_id !== null
+                && (int) $user->kelurahan_id === (int) $permohonan->kelurahan_id,
+            403
+        );
+
+        $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), [
+            'kelurahan',
+            'layanan.templateSurat',
+            'dokumenPersyaratans.persyaratan',
+            'dokumenPersyaratans.dokumenPengganti',
+            'penerbitanSurats.revocations',
+        ]));
+
+        $timeline->attachTo([$permohonan]);
+
+        $arsip = $permohonan->dokumenPersyaratans
+            ->where('jenis', 'arsip_surat')
+            ->filter(fn ($dokumen) => !$dokumen->dokumenPengganti)
+            ->sortByDesc('id')
+            ->first();
+
+        $penerbitanAktif = $permohonan->penerbitanSurats
+            ->where('status', 'aktif')
+            ->first();
+
+        $pencabutanMenunggu = $penerbitanAktif
+            ? $penerbitanAktif->revocations
+                ->where('status', 'menunggu_konfirmasi')
+                ->isNotEmpty()
+            : false;
+
+        $canComplete = $workflow->canComplete($user, $permohonan);
+
+        return view('kelurahan.detail', compact(
+            'permohonan',
+            'arsip',
+            'penerbitanAktif',
+            'pencabutanMenunggu',
+            'canComplete'
+        ));
     }
 
     public function uploadArsipSurat(
@@ -409,32 +481,7 @@ class PermohonanController extends Controller
             ->with('success', 'Arsip surat berhasil diunggah.');
     }
 
-    public function detail(Permohonan $permohonan, PermohonanTimeline $timeline)
-    {
-        abort_unless(
-            auth()->user()->role === 'fo'
-                && $permohonan->kelurahan_id === auth()->user()->kelurahan_id,
-            403
-        );
 
-        $permohonan->loadMissing([
-            'layanan',
-            'penerbitanSurats.revocations',
-            'dokumenPersyaratans' => fn ($query) => $query
-                ->where('jenis', 'arsip_surat')
-                ->whereDoesntHave('dokumenPengganti'),
-        ]);
-
-        $timeline->attachTo([$permohonan]);
-
-        $arsip = $permohonan->dokumenPersyaratans->first();
-        $penerbitanAktif = $permohonan->penerbitanSurats->where('status', 'aktif')->first();
-        $pencabutanMenunggu = $penerbitanAktif
-            ? $penerbitanAktif->revocations->where('status', 'menunggu_konfirmasi')->isNotEmpty()
-            : false;
-
-        return view('kelurahan.detail', compact('permohonan', 'arsip', 'penerbitanAktif', 'pencabutanMenunggu'));
-    }
 
     public function preview(
         Request $request,
@@ -479,6 +526,11 @@ class PermohonanController extends Controller
             && filled($permohonan->nomor_surat);
         $isFinalPrint = $isFoFinalization
             || in_array($permohonan->status, ['disetujui', 'selesai'], true);
+        $isFoTtdWargaDraft = $user->role === 'fo'
+            && $user->kelurahan_id !== null
+            && (int) $user->kelurahan_id === (int) $permohonan->kelurahan_id
+            && $permohonan->status === 'diajukan'
+            && $permohonan->current_stage === 'fo_ttd_warga';
 
         if (
             $isFinalPrint
@@ -538,7 +590,7 @@ class PermohonanController extends Controller
                 ['disetujui', 'selesai'],
                 true
             )
-            || $permohonan->current_stage === 'fo_ttd_warga'
+            || $isFoTtdWargaDraft
             || (
                 $permohonan->status === 'diajukan'
                 && $permohonan->current_stage === 'fo_finalisasi'
@@ -579,7 +631,9 @@ class PermohonanController extends Controller
                 'usesLurahSignature',
                 'hasLurahData',
                 'lurahResolution',
-                'camatResolution'
+                'camatResolution',
+                'isFoTtdWargaDraft',
+                'isFinalPrint',
             )
         );
     }
@@ -603,7 +657,10 @@ class PermohonanController extends Controller
 
         $isFoDraft = $user->role === 'fo'
             && $permohonan->status === 'diajukan'
-            && $permohonan->current_stage === 'fo_input';
+            && in_array($permohonan->current_stage, [
+                'fo_input',
+                'fo_ttd_warga',
+            ], true);
 
         $isRevision = $permohonan->status === 'revisi';
 
@@ -703,7 +760,10 @@ class PermohonanController extends Controller
             $request->user()->role === 'fo' &&
             $request->user()->kelurahan_id === $permohonan->kelurahan_id &&
             $permohonan->status !== 'ditolak' &&
-            $permohonan->current_stage === 'fo_input' &&
+            in_array($permohonan->current_stage, [
+                'fo_input',
+                'fo_ttd_warga',
+            ], true) &&
             $persyaratan->layanan_id === $permohonan->layanan_id &&
             $persyaratan->butuh_ttd_warga,
             403
