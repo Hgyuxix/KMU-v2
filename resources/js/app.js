@@ -17,8 +17,36 @@ function scrollActiveTrackersIntoView() {
     });
 }
 
+function setupThemeToggle() {
+    const toggle = document.querySelector('[data-theme-toggle]');
+    if (!toggle) return;
+
+    const syncToggle = () => {
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        toggle.setAttribute('aria-pressed', String(isDark));
+        toggle.setAttribute('aria-label', isDark ? 'Aktifkan tema terang' : 'Aktifkan tema gelap');
+    };
+
+    toggle.addEventListener('click', () => {
+        const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = nextTheme;
+        try {
+            localStorage.setItem('kmu-theme', nextTheme);
+        } catch (error) {
+            // The in-memory theme still works when storage is unavailable.
+        }
+        syncToggle();
+    });
+
+    syncToggle();
+}
+
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', scrollActiveTrackersIntoView, { once: true });
+    document.addEventListener('DOMContentLoaded', () => {
+        scrollActiveTrackersIntoView();
+        setupThemeToggle();
+    }, { once: true });
 } else {
     scrollActiveTrackersIntoView();
+    setupThemeToggle();
 }

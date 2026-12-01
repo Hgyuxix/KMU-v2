@@ -1,9 +1,13 @@
 <nav class="kmu-nav">
     <a class="kmu-brand" href="{{ route('layanan.index') }}">
-        <img src="{{ asset('assets/logo-kota-magelang.png') }}" alt="Logo Kota Magelang">
+        <img src="{{ asset('assets/logo-magelang-symbol.svg') }}" alt="Logo Kota Magelang">
         <span>Pelayanan Administrasi<br>Kecamatan Magelang Utara</span>
     </a>
     <div class="kmu-navlinks">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Aktifkan tema gelap" aria-pressed="false">
+            <span class="theme-toggle__sun" aria-hidden="true">☀</span>
+            <span class="theme-toggle__moon" aria-hidden="true">☾</span>
+        </button>
         @include('partials.user-chip')
         <a class="{{ request()->routeIs('layanan.index') ? 'active' : '' }}" href="{{ route('layanan.index') }}">Beranda</a>
         @auth

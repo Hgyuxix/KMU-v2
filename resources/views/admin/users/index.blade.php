@@ -5,27 +5,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manajemen Akun — Kecamatan Magelang Utara</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.theme-init')
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
 <body>
 
-    <nav class="kmu-nav">
-        <a class="kmu-brand" href="{{ route('admin.users.index') }}">
-            <img src="{{ asset('assets/logo-kota-magelang.png') }}" alt="Logo Kota Magelang">
-            <span>Pelayanan Administrasi<br>Kecamatan Magelang Utara</span>
-        </a>
-
-        <div class="kmu-navlinks">
-            @include('partials.user-chip')
-            <a class="active" href="{{ route('admin.users.index') }}">Manajemen Akun</a>
-
-            <form method="POST" action="{{ route('logout') }}" style="display:inline">
-                @csrf
-                <button class="nav-logout" type="submit">Keluar</button>
-            </form>
-        </div>
-    </nav>
+    @include('partials.main-nav')
 
     @if(session('success'))
         <div class="alert success" style="max-width:1280px;margin:20px auto 0">
@@ -33,7 +19,7 @@
         </div>
     @endif
 
-    <main class="dashboard-wrap">
+    <main class="dashboard-wrap account-management-page">
 
         <div class="dashboard-head">
             <div>

@@ -20,9 +20,9 @@
     <div class="user-chip" title="Akun yang sedang masuk">
         <span class="dot" aria-hidden="true"></span>
         <span class="user-chip-copy">
-            <strong>{{ $headerUser->name }}</strong>
+            <strong>{{ $headerRoleLabel }}</strong>
             <small>
-                {{ $headerRoleLabel }}
+                {{ $headerUser->name }}
                 @if($headerWard)
                     · {{ $headerWard }}
                 @endif

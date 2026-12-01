@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tinjau Permohonan #{{ $permohonan->id }} — KMU</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.theme-init')
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         .workflow-page {
             width: min(1440px, calc(100% - 40px));
@@ -726,9 +727,31 @@
                     <div class="workflow-actions">
                         <p>{{ $isTteStage ? 'Periksa ringkasan verifikasi dan dokumen terlampir sebelum membubuhkan tanda tangan elektronik.' : 'Setelah seluruh dokumen wajib dinyatakan sesuai, Anda dapat menyetujui tahap ini.' }}</p>
 
-                        <a href="{{ route('permohonan.preview', $permohonan) }}" target="_blank" rel="noopener noreferrer" class="workflow-stage-action" style="background:#eaf3fb;color:#0d5ea6;border-color:#cbe4ff;text-decoration:none;">
-                            Buka Pratinjau Surat
-                        </a>
+                        @if($requiresTtdWarga)
+                            @forelse($ttdWargaDocuments as $ttdWargaDocument)
+                                @if($documentFilesAvailable[$ttdWargaDocument->id] ?? false)
+                                    <a href="{{ route('dokumen.file', ['uuid' => $ttdWargaDocument->uuid]) }}"
+                                        target="_blank" rel="noopener noreferrer"
+                                        class="workflow-stage-action"
+                                        style="background:#eaf3fb;color:#0d5ea6;border-color:#cbe4ff;text-decoration:none;">
+                                        Buka Hasil Scan TTD Warga
+                                        @if($ttdWargaDocuments->count() > 1)
+                                            — {{ $ttdWargaDocument->persyaratan?->nama ?? 'Persyaratan' }}
+                                        @endif
+                                    </a>
+                                @else
+                                    <span>File scan TTD warga {{ $ttdWargaDocument->persyaratan?->nama ?? '' }} tidak tersedia.</span>
+                                @endif
+                            @empty
+                                <span>Hasil scan TTD warga belum tersedia.</span>
+                            @endforelse
+                        @else
+                            <a href="{{ route('permohonan.preview', $permohonan) }}" target="_blank"
+                                rel="noopener noreferrer" class="workflow-stage-action"
+                                style="background:#eaf3fb;color:#0d5ea6;border-color:#cbe4ff;text-decoration:none;">
+                                Buka Pratinjau Surat
+                            </a>
+                        @endif
 
                         <form id="workflow-approve-form" class="workflow-stage-approve-form" method="POST" action="{{ route('workflow.approve', $permohonan) }}" @if(!$isTteStage) onsubmit="return confirm('Setujui permohonan pada tahap ini?')" @endif>
                             @csrf @method('PATCH')
@@ -778,11 +801,41 @@
                                 </div>
 
                                 <div style="margin-bottom: 18px; padding: 10px 14px; background: #f0f7ff; border: 1px solid #cbe4ff; border-radius: 8px;">
-                                    <a href="{{ route('permohonan.preview', $permohonan) }}" target="_blank" rel="noopener noreferrer" class="tte-preview-link" style="display: inline-flex; align-items: center; gap: 6px; color: #0d5ea6; font-size: 13px; font-weight: 700; text-decoration: none;">
-                                        <span>📄 Buka Pratinjau Surat</span>
-                                        <span aria-hidden="true">↗</span>
-                                    </a>
-                                    <div style="font-size: 11px; color: #475569; margin-top: 3px;">Surat akan terbuka di tab baru untuk pemeriksaan isi sebelum pembubuhan tanda tangan.</div>
+                                    @if($requiresTtdWarga)
+                                        @forelse($ttdWargaDocuments as $ttdWargaDocument)
+                                            @if($documentFilesAvailable[$ttdWargaDocument->id] ?? false)
+                                                <a href="{{ route('dokumen.file', ['uuid' => $ttdWargaDocument->uuid]) }}"
+                                                    target="_blank" rel="noopener noreferrer"
+                                                    class="tte-preview-link"
+                                                    style="display:inline-flex;align-items:center;gap:6px;color:#0d5ea6;font-size:13px;font-weight:700;text-decoration:none;">
+                                                    <span>
+                                                        📄 Buka Hasil Scan TTD Warga
+                                                        @if($ttdWargaDocuments->count() > 1)
+                                                            — {{ $ttdWargaDocument->persyaratan?->nama ?? 'Persyaratan' }}
+                                                        @endif
+                                                    </span>
+                                                    <span aria-hidden="true">↗</span>
+                                                </a>
+                                            @else
+                                                <span>File scan TTD warga tidak tersedia.</span>
+                                            @endif
+                                        @empty
+                                            <span>Hasil scan TTD warga belum tersedia.</span>
+                                        @endforelse
+                                    @else
+                                        <a href="{{ route('permohonan.preview', $permohonan) }}"
+                                            target="_blank" rel="noopener noreferrer"
+                                            class="tte-preview-link"
+                                            style="display:inline-flex;align-items:center;gap:6px;color:#0d5ea6;font-size:13px;font-weight:700;text-decoration:none;">
+                                            <span>📄 Buka Pratinjau Surat</span>
+                                            <span aria-hidden="true">↗</span>
+                                        </a>
+                                    @endif
+                                    <div style="font-size: 11px; color: #475569; margin-top: 3px;">
+                                        {{ $requiresTtdWarga
+                                            ? 'Hasil scan surat yang telah ditandatangani warga akan terbuka di tab baru.'
+                                            : 'Surat akan terbuka di tab baru untuk pemeriksaan isi sebelum pembubuhan tanda tangan.' }}
+                                    </div>
                                 </div>
 
                                 <div class="tte-declaration-wrap" style="padding: 12px 14px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px;">

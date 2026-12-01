@@ -5,7 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Detail Pengajuan #{{ str_pad($permohonan->id, 4, '0', STR_PAD_LEFT) }} — Kelurahan</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.theme-init')
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
 <body>
@@ -58,6 +59,46 @@
             </div>
             <x-status-tracker :steps="$permohonan->status_timeline ?? []" stacked />
         </div>
+
+        @if($permohonan->current_stage === 'fo_ttd_warga')
+            <div class="section-box">
+                <div class="panel-title-row">
+                    <h2>Pengiriman ke Kasi Pemerintahan</h2>
+                </div>
+
+                @if($canSubmitTtdWarga)
+                    <p>
+                        Dokumen tanda tangan warga sudah lengkap.
+                        Periksa kembali sebelum mengirim permohonan.
+                    </p>
+
+                    <form
+                        method="POST"
+                        action="{{ route('workflow.submit', $permohonan) }}"
+                        onsubmit="return confirm('Kirim permohonan ini ke Kasi Pemerintahan?')"
+                    >
+                        @csrf
+                        @method('PATCH')
+
+                        <button type="submit" class="btn-emerald">
+                            Kirim ke Kasi Pemerintahan →
+                        </button>
+                    </form>
+                @else
+                    <p class="hint">
+                        Dokumen tanda tangan warga belum lengkap.
+                        Lengkapi unggahan terlebih dahulu.
+                    </p>
+
+                    <a
+                        class="outline-btn"
+                        href="{{ route('kelurahan.pengajuan.ttd-warga', $permohonan) }}"
+                    >
+                        Periksa Dokumen TTD →
+                    </a>
+                @endif
+            </div>
+        @endif
 
         <div class="section-box">
             <div class="panel-title-row">

@@ -5,26 +5,12 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Pengajuan {{ $layanan->nama }}</title>
+        @include('partials.theme-init')
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
 
     <body>
-        <nav class="kmu-nav">
-            <a class="kmu-brand" href="{{ route('layanan.index') }}">
-                <img src="{{ asset('assets/logo-kota-magelang.png') }}" alt="Logo Kota Magelang">
-                <span>Pelayanan Administrasi<br>Kecamatan Magelang Utara</span>
-            </a>
-            <div class="kmu-navlinks">
-                @include('partials.user-chip')
-                <a href="{{ route('layanan.index') }}">Beranda</a>
-                <a class="active">Pengajuan</a>
-                <a href="{{ route('kelurahan.index') }}">Daftar Pengajuan Saya</a>
-                <form method="POST" action="{{ route('logout') }}" style="display:inline">
-                    @csrf
-                    <button class="nav-logout" type="submit">Keluar</button>
-                </form>
-            </div>
-        </nav>
+        @include('partials.main-nav')
 
         <main class="form-wrap">
             <a class="back" href="{{ route('layanan.show', $layanan) }}">← Kembali ke detail layanan</a>
@@ -52,7 +38,7 @@
 
             @endif
 
-            <form action="{{ route('permohonan.store', $layanan) }}" method="POST" enctype="multipart/form-data">
+            <form class="service-application-form" action="{{ route('permohonan.store', $layanan) }}" method="POST" enctype="multipart/form-data">
                 @csrf
 
                 <input type="hidden" name="ocr_ktp_token" id="ocr-ktp-token">
@@ -115,7 +101,7 @@
                     @if((int) $layanan->id === 7)
                         <h3>Identitas Pemohon / Data Warga</h3>
                     @endif
-                    <p class="hint" style="margin:-8px 0 16px;color:#526477;font-size:13px;line-height:1.5">
+                    <p class="hint" style="margin:-8px 0 16px;color:var(--text-secondary);font-size:13px;line-height:1.5">
                         @if((int) $layanan->id === 7)
                             Isi identitas orang tua/wali sebagai pemohon berdasarkan KTP-nya. OCR di bawah membantu mengisi data ini; periksa kembali hasilnya sebelum submit.
                         @else
@@ -123,11 +109,11 @@
                         @endif
                     </p>
 
-                    <div class="ocr-box" style="background:#f1f4f8;border:1px dashed #b8c2cf;border-radius:10px;padding:14px 16px;margin-bottom:16px">
+                    <div class="ocr-box" style="background:var(--bg-surface-subtle);border:1px dashed var(--border-strong);border-radius:var(--radius-icon);padding:14px 16px;margin-bottom:16px">
                         <label style="font-weight:700;font-size:13px">📷 Isi Otomatis dari Foto KTP (opsional)</label>
-                        <p style="font-size:12px;color:#64748b;margin:4px 0 10px">Upload foto KTP warga, sistem coba baca otomatis. <strong>Tetap cek ulang</strong> hasilnya sebelum submit, terutama NIK.</p>
+                        <p style="font-size:12px;color:var(--text-secondary);margin:4px 0 10px">Upload foto KTP warga, sistem coba baca otomatis. <strong>Tetap cek ulang</strong> hasilnya sebelum submit, terutama NIK.</p>
                         <input type="file" id="ocr-ktp-input" accept="image/jpeg,image/png">
-                        <span id="ocr-status" style="font-size:12px;margin-left:8px;color:#0b5cff"></span>
+                        <span id="ocr-status" style="font-size:12px;margin-left:8px;color:var(--text-accent)"></span>
                     </div>
 
                     <div class="grid-2">
@@ -160,7 +146,7 @@
                     </div>
 
                     @if((int) $layanan->id === 7)
-                        <div class="service-seven-field-group" style="margin-top:20px;padding-top:12px;border-top:1px solid #d8e2eb">
+                        <div class="service-seven-field-group" style="margin-top:20px;padding-top:12px;border-top:1px solid var(--border-subtle)">
                             <h3>Data Tambahan Orang Tua/Wali</h3>
                             <div class="grid-2">
                                 @foreach($serviceSevenParentFields as $field)
@@ -224,7 +210,7 @@
                                 }
                             @endphp
                             @foreach($serviceSevenContentGroups as $group)
-                                <section class="service-seven-field-group" id="{{ $group['id'] }}" style="grid-column:1/-1;margin-top:16px;padding:16px;border:1px solid #d8e2eb;border-radius:10px;background:#fff">
+                                <section class="service-seven-field-group" id="{{ $group['id'] }}" style="grid-column:1/-1;margin-top:16px;padding:16px;border:1px solid var(--border-subtle);border-radius:var(--radius-icon);background:var(--bg-surface-subtle)">
                                     <h3>{{ $group['title'] }}</h3>
                                     <div class="grid-2">
                                         @foreach($group['fields'] as $field)
@@ -263,7 +249,7 @@
                     @else
                         <section class="section-box">
                             <h2>2. Data Surat</h2>
-                            <div style="margin:-8px 0 16px;padding:10px 12px;border:1px solid #d8e2eb;border-radius:8px;background:#f7f9fb;color:#405366;font-size:13px;line-height:1.5">
+                            <div style="margin:-8px 0 16px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:var(--radius-input);background:var(--bg-surface-subtle);color:var(--text-secondary);font-size:13px;line-height:1.5">
                                 Data tambahan untuk menyusun surat. Perhatikan nama field sebelum mengisi: jika label menyebut orang tua/wali, pasangan, almarhum/almarhumah, atau ahli waris, isi data orang yang disebut pada label tersebut, bukan otomatis data pemohon.
                             </div>
                             @php
@@ -281,7 +267,7 @@
 
                             @foreach($groupedFields as $groupTitle => $groupFields)
                                 @if($hasGroups)
-                                    <div class="form-field-group" style="margin-top:16px;padding:16px;border:1px solid #d8e2eb;border-radius:10px;background:#fff">
+                                    <div class="form-field-group" style="margin-top:16px;padding:16px;border:1px solid var(--border-subtle);border-radius:var(--radius-icon);background:var(--bg-surface-subtle)">
                                         @if($groupTitle !== '')
                                             <h3 style="margin-top:0">{{ $groupTitle }}</h3>
                                         @endif
@@ -311,7 +297,7 @@
                                                     <div class="hint" style="margin-bottom:10px">{{ $config['help'] ?? 'Tambahkan satu record untuk setiap ahli waris. Isi nama, jenis kelamin, alamat, dan hubungan dengan almarhum/almarhumah.' }}</div>
                                                     <div id="service-14-heirs" data-next-index="{{ count($serviceFourteenHeirRows) }}">
                                                         @foreach($serviceFourteenHeirRows as $index => $heir)
-                                                            <fieldset data-heir-row style="border:1px solid #d8e2eb;border-radius:8px;padding:12px;margin:0 0 12px">
+                                                            <fieldset data-heir-row style="border:1px solid var(--border-subtle);border-radius:var(--radius-input);padding:12px;margin:0 0 12px">
                                                                 <legend>Ahli Waris {{ $loop->iteration }}</legend>
                                                                 <div class="grid-2">
                                                                     <div class="form-group">
@@ -346,7 +332,7 @@
                                                         @endforeach
                                                     </div>
                                                     <template id="service-14-heir-template">
-                                                        <fieldset data-heir-row style="border:1px solid #d8e2eb;border-radius:8px;padding:12px;margin:0 0 12px">
+                                                        <fieldset data-heir-row style="border:1px solid var(--border-subtle);border-radius:var(--radius-input);padding:12px;margin:0 0 12px">
                                                             <legend>Ahli Waris</legend>
                                                             <div class="grid-2">
                                                                 <div class="form-group">
@@ -662,7 +648,7 @@
                         var file = ocrInput.files[0];
                         if (!file) return;
 
-                        ocrStatus.style.color = '#0b5cff';
+                        ocrStatus.style.color = 'var(--text-accent)';
                         ocrStatus.textContent = 'Membaca foto KTP...';
 
                         var formData = new FormData();
@@ -691,7 +677,7 @@
                                 var validation = json.validation || {};
 
                                 if (!result.ok && !json.data) {
-                                    ocrStatus.style.color = '#b91c1c';
+                                    ocrStatus.style.color = 'var(--status-danger-text)';
                                     ocrStatus.textContent =
                                         json.message ||
                                         'Foto KTP gagal diproses. Silakan isi data manual.';
@@ -749,13 +735,13 @@
                                     : [];
 
                                 if (reviewFields.length > 0) {
-                                    ocrStatus.style.color = '#9a6700';
+                                    ocrStatus.style.color = 'var(--status-warning-text)';
                                     ocrStatus.textContent =
                                         'OCR selesai. Periksa dan koreksi: ' +
                                         reviewFields.join(', ') +
                                         ' sebelum submit.';
                                 } else {
-                                    ocrStatus.style.color = '#087443';
+                                    ocrStatus.style.color = 'var(--status-success-text)';
                                     ocrStatus.textContent =
                                         'OCR berhasil. Tetap cek ulang data sebelum submit.';
                                 }
@@ -768,7 +754,7 @@
                                 }
                             })
                             .catch(function () {
-                                ocrStatus.style.color = '#b91c1c';
+                                ocrStatus.style.color = 'var(--status-danger-text)';
                                 ocrStatus.textContent =
                                     'Gagal menghubungi server OCR. Isi data secara manual.';
                             });

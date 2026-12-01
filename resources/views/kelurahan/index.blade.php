@@ -5,26 +5,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pengajuan Saya — Kelurahan</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.theme-init')
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
 <body>
-    <nav class="kmu-nav">
-        <a class="kmu-brand" href="{{ route('layanan.index') }}">
-            <img src="{{ asset('assets/logo-kota-magelang.png') }}" alt="Logo Kota Magelang">
-            <span>Pelayanan Administrasi<br>Kecamatan Magelang Utara</span>
-        </a>
-
-        <div class="kmu-navlinks">
-                @include('partials.user-chip')
-            <a href="{{ route('layanan.index') }}">Beranda</a>
-            <a class="active" href="{{ route('kelurahan.index') }}">Pengajuan Saya</a>
-            <form method="POST" action="{{ route('logout') }}" style="display:inline">
-                @csrf
-                <button class="nav-logout" type="submit">Keluar</button>
-            </form>
-        </div>
-    </nav>
+    @include('partials.main-nav')
 
     @if(session('success'))<div class="alert success" style="max-width:1100px;margin:20px auto 0">{{ session('success') }}</div>@endif
 
@@ -154,8 +140,17 @@
                                         </a>
                                     @elseif($permohonan->current_stage === 'fo_input' && auth()->user()->role === 'fo')
                                         <a class="table-link" href="{{ route('kelurahan.pengajuan.revisi', $permohonan) }}">Lengkapi draf →</a>
-                                    @elseif($permohonan->current_stage === 'fo_ttd_warga' && auth()->user()->role === 'fo')
-                                        <a class="table-link" href="{{ route('kelurahan.pengajuan.ttd-warga', $permohonan) }}">Unggah TTD Warga →</a>
+                                    @elseif(
+                                        $permohonan->current_stage === 'fo_ttd_warga'
+                                        && auth()->user()->role === 'fo'
+                                        && !$permohonan->can_submit_ttd_warga
+                                    )
+                                        <a
+                                            class="table-link"
+                                            href="{{ route('kelurahan.pengajuan.ttd-warga', $permohonan) }}"
+                                        >
+                                            Unggah TTD Warga →
+                                        </a>
                                     @elseif($permohonan->status === 'revisi')
                                         <a
                                             class="table-link"
@@ -174,7 +169,7 @@
                                     @else
                                         <a
                                             class="table-link"
-                                            href="{{ route('permohonan.preview', $permohonan) }}"
+                                            href="{{ route('kelurahan.pengajuan.detail', $permohonan) }}"
                                         >
                                             Detail →
                                         </a>

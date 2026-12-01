@@ -4,11 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Antrian Persetujuan — KMU</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.theme-init')
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body>
 @include('partials.main-nav')
-<div class="container">
+<main class="container workflow-page">
     <section class="section-head">
         <div>
             <div class="eyebrow">KMU v3 · Alur Persetujuan</div>
@@ -30,7 +31,7 @@
                 <h2>{{ request('filter') === 'handled' ? 'Permohonan yang sudah saya tangani' : 'Menunggu tindakan Anda' }}</h2>
                 <p class="muted">Lacak setiap tahap proses permohonan.</p>
             </div>
-            <form method="GET" action="{{ route('workflow.index') }}">
+            <form class="workflow-filter" method="GET" action="{{ route('workflow.index') }}">
                 <label for="workflow-filter">Tampilkan</label>
                 <select id="workflow-filter" name="filter">
                     <option value="pending" @selected(request('filter') !== 'handled')>Menunggu tindakan</option>
@@ -99,6 +100,6 @@
             </div>
         </section>
     @endif
-</div>
+</main>
 </body>
 </html>

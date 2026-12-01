@@ -5,28 +5,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tanda Tangan Warga — #{{ $permohonan->id }}</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.theme-init')
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
 <body>
-    <nav class="kmu-nav">
-        <a class="kmu-brand" href="{{ route('layanan.index') }}">
-            <img src="{{ asset('assets/logo-kota-magelang.png') }}" alt="Logo Kota Magelang">
-            <span>Pelayanan Administrasi<br>Kecamatan Magelang Utara</span>
-        </a>
+    @include('partials.main-nav')
 
-        <div class="kmu-navlinks">
-            @include('partials.user-chip')
-            <a href="{{ route('layanan.index') }}">Beranda</a>
-            <a class="active" href="{{ route('kelurahan.index') }}">Pengajuan Saya</a>
-            <form method="POST" action="{{ route('logout') }}" style="display:inline">
-                @csrf
-                <button class="nav-logout" type="submit">Keluar</button>
-            </form>
-        </div>
-    </nav>
-
-    <main class="form-wrap">
+    <main class="form-wrap signature-page">
         <a class="back" href="{{ route('kelurahan.index') }}">
             ← Kembali ke pengajuan saya
         </a>
@@ -64,8 +50,8 @@
             </div>
         @endif
 
-        <div class="section-box" style="margin-bottom: 20px; padding: 14px 18px; background: var(--kmu-blue-soft); border-color: #bcd4e8;">
-            <p style="margin: 0; color: var(--kmu-navy); font-size: 13px; font-weight: 600;">
+        <div class="section-box" style="margin-bottom: 20px; padding: 14px 18px; background: var(--bg-surface-subtle); border-color: var(--border-subtle);">
+            <p style="margin: 0; color: var(--text-primary); font-size: 13px; font-weight: 600;">
                 ℹ️ Pilih metode tanda tangan yang digunakan untuk permohonan ini.
             </p>
         </div>
@@ -97,7 +83,7 @@
                 >
                     <div style="font-size: 15px; font-weight: 780; color: var(--kmu-ink); margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
                         <strong>TTD Elektronik</strong>
-                        <span style="font-size: 10px; font-weight: 700; background: var(--kmu-warning-soft); color: var(--kmu-warning); padding: 2px 7px; border-radius: 4px; border: 1px solid #fcd34d;">Belum Tersedia</span>
+                        <span style="font-size: 10px; font-weight: 700; background: var(--status-warning-bg); color: var(--status-warning-text); padding: 2px 7px; border-radius: 4px; border: 1px solid var(--status-warning-border);">Belum Tersedia</span>
                     </div>
                     <small style="color: var(--kmu-muted); font-size: 12px; display: block; line-height: 1.4;">
                         TTE & e-Meterai belum tersedia
@@ -211,8 +197,8 @@
             width: 100%;
             text-align: left;
             padding: 16px 18px;
-            background: #fff;
-            border: 2px solid var(--kmu-line);
+            background: var(--bg-surface);
+            border: 2px solid var(--border-subtle);
             border-radius: var(--kmu-radius);
             cursor: pointer;
             transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
@@ -220,13 +206,13 @@
             display: block;
         }
         .method-btn:hover {
-            border-color: #b8cad9;
-            background: #f8fafc;
+            border-color: var(--border-strong);
+            background: var(--bg-surface-subtle);
         }
         .method-btn.active {
-            border-color: var(--kmu-navy);
-            background: var(--kmu-blue-soft);
-            box-shadow: 0 0 0 1px var(--kmu-navy);
+            border-color: var(--border-accent);
+            background: var(--bg-surface-subtle);
+            box-shadow: 0 0 0 1px var(--border-accent);
         }
     </style>
 

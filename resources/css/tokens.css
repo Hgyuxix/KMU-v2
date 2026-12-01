@@ -1,0 +1,67 @@
+/* Nebula Civic Glass design tokens. Keep all theme values in this file. */
+:root {
+    --bg-canvas: #F8FAFC;
+    --bg-surface: #FFFFFF;
+    --bg-surface-subtle: #F1F5F9;
+    --bg-surface-elevated: #FFFFFF;
+    --bg-glass: rgba(255, 255, 255, 0.78);
+    --border-subtle: #E2E8F0;
+    --border-strong: #CBD5E1;
+    --border-accent: #3B82F6;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --btn-primary-bg: #0F172A;
+    --btn-primary-text: #FFFFFF;
+    --btn-secondary-bg: #F1F5F9;
+    --btn-secondary-text: #0F172A;
+    --btn-success-bg: #047857;
+    --btn-success-text: #FFFFFF;
+    --btn-danger-bg: #B91C1C;
+    --btn-danger-text: #FFFFFF;
+    --nav-active-bg: #FFFFFF;
+    --nav-active-text: #0F172A;
+    --hero-gradient: radial-gradient(65% 80% at 52% 45%, rgba(228, 123, 71, 0.34) 0%, transparent 65%), radial-gradient(70% 85% at 35% 30%, rgba(142, 194, 211, 0.45) 0%, transparent 70%), linear-gradient(135deg, #6E768A 0%, #838B9E 55%, #6A7285 100%);
+    --hero-text: #FFFFFF;
+    --hero-text-muted: rgba(255, 255, 255, 0.82);
+    --hero-eyebrow-text: #0F172A;
+    --hero-glass-border: rgba(255, 255, 255, 0.30);
+    --hero-text-shadow: 0 1px 12px rgba(15, 23, 42, 0.18);
+    --status-success-bg: #ECFDF5;
+    --status-success-text: #047857;
+    --status-success-border: #A7F3D0;
+    --status-info-bg: #EFF6FF;
+    --status-info-text: #1D4ED8;
+    --status-info-border: #BFDBFE;
+    --status-warning-bg: #FFFBEB;
+    --status-warning-text: #B45309;
+    --status-warning-border: #FDE68A;
+    --status-danger-bg: #FEF2F2;
+    --status-danger-text: #B91C1C;
+    --status-danger-border: #FECACA;
+    --status-neutral-bg: #F1F5F9;
+    --status-neutral-text: #475569;
+    --status-neutral-border: #E2E8F0;
+    --radius-field: 10px;
+    --radius-tile: 12px;
+    --radius-panel: 16px;
+    --radius-full: 9999px;
+    --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04);
+    --shadow-soft: 0 1px 3px rgba(15, 23, 42, 0.04);
+
+    /* Temporary compatibility aliases for existing KMU and legacy CSS. */
+    --primary: var(--border-accent); --primary-dark: var(--status-info-text); --blue: var(--border-accent); --blue-dark: var(--status-info-text);
+    --ink: var(--text-primary); --muted: var(--text-muted); --line: var(--border-subtle); --bg: var(--bg-canvas); --white: var(--bg-surface);
+    --success: var(--status-success-text); --success-bg: var(--status-success-bg); --warning: var(--status-warning-text); --warning-bg: var(--status-warning-bg); --danger: var(--status-danger-text); --danger-bg: var(--status-danger-bg);
+    --slate-900: var(--text-primary); --slate-800: var(--text-primary); --slate-700: var(--text-secondary); --slate-600: var(--text-secondary); --slate-500: var(--text-muted); --slate-400: var(--text-muted); --slate-300: var(--border-strong); --slate-200: var(--border-subtle); --slate-100: var(--bg-surface-subtle);
+    --kmu-primary: var(--btn-primary-bg); --kmu-primary-container: var(--text-secondary); --kmu-on-primary: var(--btn-primary-text); --kmu-on-primary-container: var(--text-secondary); --kmu-primary-fixed: var(--status-info-bg); --kmu-primary-fixed-dim: var(--status-info-border);
+    --kmu-secondary: var(--status-warning-text); --kmu-secondary-container: var(--status-warning-border); --kmu-on-secondary: var(--btn-primary-text); --kmu-on-secondary-container: var(--status-warning-text); --kmu-secondary-fixed: var(--status-warning-bg); --kmu-secondary-fixed-dim: var(--status-warning-border);
+    --kmu-tertiary: var(--text-primary); --kmu-tertiary-container: var(--text-secondary); --kmu-error: var(--status-danger-text); --kmu-error-container: var(--status-danger-bg); --kmu-surface-container-lowest: var(--bg-surface); --kmu-surface-container-low: var(--bg-surface-subtle); --kmu-surface-container: var(--bg-surface-subtle); --kmu-surface-container-high: var(--bg-surface-elevated); --kmu-surface-container-highest: var(--bg-surface-elevated); --kmu-surface-variant: var(--bg-surface-subtle); --kmu-surface-bright: var(--bg-surface); --kmu-surface-dim: var(--bg-surface-subtle); --kmu-on-surface: var(--text-primary); --kmu-on-surface-variant: var(--text-secondary); --kmu-on-background: var(--text-primary); --kmu-background: var(--bg-canvas); --kmu-outline: var(--border-strong); --kmu-outline-variant: var(--border-subtle); --kmu-inverse-surface: var(--text-primary); --kmu-inverse-on-surface: var(--bg-surface); --kmu-inverse-primary: var(--status-info-border); --kmu-surface-tint: var(--border-accent); --kmu-on-error: var(--btn-primary-text); --kmu-on-error-container: var(--status-danger-text); --kmu-font-headline: var(--font-sans); --kmu-font-body: var(--font-sans); --kmu-radius-default: var(--radius-field); --kmu-radius-lg: var(--radius-field); --kmu-radius-xl: var(--radius-panel); --kmu-radius-full: var(--radius-full); --kmu-theme-surface: var(--bg-surface);
+    --kmu-navy: var(--text-primary); --kmu-navy-deep: var(--text-primary); --kmu-blue: var(--border-accent); --kmu-blue-soft: var(--status-info-bg); --kmu-gold: var(--status-warning-text); --kmu-gold-soft: var(--status-warning-bg); --kmu-ink: var(--text-primary); --kmu-text: var(--text-secondary); --kmu-muted: var(--text-muted); --kmu-line: var(--border-subtle); --kmu-line-soft: var(--border-subtle); --kmu-bg: var(--bg-canvas); --kmu-surface: var(--bg-surface); --kmu-success: var(--status-success-text); --kmu-success-soft: var(--status-success-bg); --kmu-warning: var(--status-warning-text); --kmu-warning-soft: var(--status-warning-bg); --kmu-danger: var(--status-danger-text); --kmu-danger-soft: var(--status-danger-bg); --kmu-shadow-xs: var(--shadow-card); --kmu-shadow-sm: var(--shadow-soft); --kmu-radius: var(--radius-field);
+}
+
+[data-theme="dark"] {
+    --bg-canvas: #080A0D; --bg-surface: #0E1116; --bg-surface-subtle: #141820; --bg-surface-elevated: #181D26; --bg-glass: rgba(11, 13, 16, 0.80); --border-subtle: #1F242D; --border-strong: #2E3542; --border-accent: #60A5FA; --text-primary: #F8FAFC; --text-secondary: #94A3B8; --text-muted: #64748B; --btn-primary-bg: #FFFFFF; --btn-primary-text: #090B0E; --btn-secondary-bg: #1C2026; --btn-secondary-text: #F1F5F9; --btn-success-bg: #34D399; --btn-success-text: #090B0E; --btn-danger-bg: #F87171; --btn-danger-text: #090B0E; --nav-active-bg: #FFFFFF; --nav-active-text: #0F172A;
+    --hero-gradient: radial-gradient(60% 70% at 50% 95%, rgba(30, 58, 95, 0.38) 0%, transparent 70%), radial-gradient(45% 50% at 55% 100%, rgba(180, 95, 45, 0.18) 0%, transparent 65%), linear-gradient(180deg, #040507 0%, #090C12 100%); --hero-text: #FFFFFF; --hero-text-muted: rgba(255, 255, 255, 0.82); --hero-eyebrow-text: #FFFFFF; --hero-glass-border: rgba(255, 255, 255, 0.30); --hero-text-shadow: 0 1px 12px rgba(15, 23, 42, 0.18);
+    --status-success-bg: rgba(16, 185, 129, 0.12); --status-success-text: #34D399; --status-success-border: rgba(52, 211, 153, 0.25); --status-info-bg: rgba(59, 130, 246, 0.14); --status-info-text: #60A5FA; --status-info-border: rgba(96, 165, 250, 0.28); --status-warning-bg: rgba(245, 158, 11, 0.12); --status-warning-text: #FBBF24; --status-warning-border: rgba(251, 191, 36, 0.25); --status-danger-bg: rgba(239, 68, 68, 0.12); --status-danger-text: #F87171; --status-danger-border: rgba(248, 113, 113, 0.25); --status-neutral-bg: rgba(148, 163, 184, 0.10); --status-neutral-text: #94A3B8; --status-neutral-border: rgba(148, 163, 184, 0.20); --shadow-card: none; --shadow-soft: none;
+}

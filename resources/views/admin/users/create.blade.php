@@ -5,31 +5,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tambah Akun — Kecamatan Magelang Utara</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.theme-init')
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
 <body>
 
-    <nav class="kmu-nav">
-        <a class="kmu-brand" href="{{ route('admin.users.index') }}">
-            <img src="{{ asset('assets/logo-kota-magelang.png') }}" alt="Logo Kota Magelang">
-            <span>Pelayanan Administrasi<br>Kecamatan Magelang Utara</span>
-        </a>
+    @include('partials.main-nav')
 
-        <div class="kmu-navlinks">
-            @include('partials.user-chip')
-            <a class="active" href="{{ route('admin.users.index') }}">
-                Manajemen Akun
-            </a>
-
-            <form method="POST" action="{{ route('logout') }}" style="display:inline">
-                @csrf
-                <button class="nav-logout" type="submit">Keluar</button>
-            </form>
-        </div>
-    </nav>
-
-    <main class="form-wrap">
+    <main class="form-wrap account-form-page">
 
         <a class="back" href="{{ route('admin.users.index') }}">
             ← Kembali ke Manajemen Akun
@@ -55,7 +39,7 @@
             </div>
         @endif
 
-        <form
+        <form class="account-form"
             method="POST"
             action="{{ route('admin.users.store') }}"
         >
