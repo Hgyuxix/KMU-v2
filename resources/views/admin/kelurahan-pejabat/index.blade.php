@@ -5,7 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Data Pejabat — Kecamatan Magelang Utara</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.theme-init')
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
 <body>
@@ -62,6 +63,25 @@
                         required
                     >
                     @error('nama_camat')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="form-group">
+                    <label for="nik_camat">NIK Camat (untuk TTE BSrE)</label>
+                    <input
+                        id="nik_camat"
+                        type="text"
+                        name="nik_camat"
+                        value="{{ old('nik_camat') }}"
+                        maxlength="16"
+                        minlength="16"
+                        inputmode="numeric"
+                        pattern="[0-9]{16}"
+                        placeholder="{{ $pejabatKecamatan->nik_camat ? 'Sudah diisi — isi ulang untuk mengganti' : 'Belum diisi' }}"
+                    >
+                    <div class="hint">Diperlukan untuk integrasi tanda tangan elektronik BSrE. Kosongkan jika tidak ingin mengubah nilai yang sudah tersimpan.</div>
+                    @error('nik_camat')
                         <div class="error">{{ $message }}</div>
                     @enderror
                 </div>
@@ -130,6 +150,25 @@
                             required
                         >
                         @error('pejabat.'.$kelurahan->id.'.nip_lurah')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="form-group">
+                        <label for="nik_lurah_{{ $kelurahan->id }}">NIK Lurah (untuk TTE BSrE)</label>
+                        <input
+                            id="nik_lurah_{{ $kelurahan->id }}"
+                            type="text"
+                            name="pejabat[{{ $kelurahan->id }}][nik_lurah]"
+                            value="{{ old('pejabat.'.$kelurahan->id.'.nik_lurah') }}"
+                            maxlength="16"
+                            minlength="16"
+                            inputmode="numeric"
+                            pattern="[0-9]{16}"
+                            placeholder="{{ $kelurahan->nik_lurah ? 'Sudah diisi — isi ulang untuk mengganti' : 'Belum diisi' }}"
+                        >
+                        <div class="hint">Diperlukan untuk integrasi tanda tangan elektronik BSrE. Kosongkan jika tidak ingin mengubah nilai yang sudah tersimpan.</div>
+                        @error('pejabat.'.$kelurahan->id.'.nik_lurah')
                             <div class="error">{{ $message }}</div>
                         @enderror
                     </div>
