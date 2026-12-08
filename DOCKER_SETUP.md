@@ -4,7 +4,7 @@
 - Docker Desktop sudah terpasang dan statusnya Running.
 - Project dijalankan dari folder ini.
 - File `.env` lama dari project Laragon dicopy ke folder ini.
-- SQLite aktif menggunakan file `kec_magelang`.
+- SQLite Docker selalu menggunakan `/var/lib/kmu-db/kec_magelang.sqlite` di volume bernama `kmu-v2_kmu_db_data`.
 
 ## Penting sebelum start
 Jangan membuat `.env` baru dengan key baru jika database lama masih dipakai.
@@ -17,7 +17,7 @@ Tambahkan/ubah nilai berikut di `.env`:
 ```env
 APP_URL=http://127.0.0.1:8000
 DB_CONNECTION=sqlite
-DB_DATABASE=kec_magelang
+DB_DATABASE=/var/lib/kmu-db/kec_magelang.sqlite
 OCR_PYTHON_BIN=/opt/ocr-venv/bin/python
 TESSERACT_CMD=/usr/bin/tesseract
 ```
@@ -98,7 +98,7 @@ Image Python OCR dan Tesseract sudah dipasang di image Docker. Laravel diarahkan
 - Tesseract: `/usr/bin/tesseract`
 
 ## Data
-Database SQLite tetap memakai file `kec_magelang` di folder project host sehingga data lokal tetap berada di project.
+Database SQLite berada di named volume `kmu-v2_kmu_db_data`, bukan folder project. Service `app` memaksa `DB_CONNECTION=sqlite` dan `DB_DATABASE=/var/lib/kmu-db/kec_magelang.sqlite`, sehingga nilai yang salah di `.env` tidak dapat mengalihkan database runtime. Container membuat direktori dan file kosong bila belum ada, tetapi tidak menjalankan migration atau seeder otomatis.
 
 ## Catatan
 Package ini sengaja memakai `php artisan serve` untuk development lokal, bukan Nginx/Apache production stack.

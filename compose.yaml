@@ -9,6 +9,8 @@ services:
     env_file:
       - .env
     environment:
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/lib/kmu-db/kec_magelang.sqlite
       OCR_PYTHON_BIN: /opt/ocr-venv/bin/python
       TESSERACT_CMD: /usr/bin/tesseract
     volumes:
@@ -18,7 +20,7 @@ services:
       - kmu_node_modules:/var/www/html/node_modules
     ports:
       - "8000:8000"
-    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+    command: ["sh", "-c", "mkdir -p /var/lib/kmu-db && touch /var/lib/kmu-db/kec_magelang.sqlite && php artisan serve --host=0.0.0.0 --port=8000"]
 
   vite:
     build:
