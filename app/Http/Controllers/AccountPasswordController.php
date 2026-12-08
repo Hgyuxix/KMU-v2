@@ -6,18 +6,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\View\View;
 
 class AccountPasswordController extends Controller
 {
-    public function edit(): View
-    {
-        return view('account.password');
-    }
-
     public function update(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
+        $validated = $request->validateWithBag('password', [
             'current_password' => ['required', 'string', 'current_password'],
             'password' => ['required', 'string', 'min:12', 'different:current_password', 'confirmed'],
         ], [
@@ -37,7 +31,7 @@ class AccountPasswordController extends Controller
         Log::info('password_diganti', ['user_id' => $user->id]);
 
         return redirect()
-            ->route('account.password.edit')
+            ->route('account.settings')
             ->with('success', 'Password berhasil diganti. Sesi di perangkat lain telah dibatalkan.');
     }
 }

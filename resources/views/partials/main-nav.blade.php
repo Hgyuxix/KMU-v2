@@ -25,10 +25,6 @@
                     <a class="{{ request()->routeIs('kelurahan.index', 'kelurahan.pengajuan.*') ? 'active' : '' }}" href="{{ route('kelurahan.index') }}">Pengajuan Saya</a>
                 @endif
             @endif
-            <form method="POST" action="{{ route('logout') }}" style="display:inline">
-                @csrf
-                <button class="nav-logout" type="submit">Keluar</button>
-            </form>
         @else
             <a class="{{ request()->routeIs('layanan.show', 'permohonan.create') ? 'active' : '' }}" href="{{ route('layanan.index') }}#layanan">Ajukan Layanan</a>
             <a class="kmu-login" href="{{ route('login') }}">Masuk</a>

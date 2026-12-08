@@ -12,7 +12,7 @@ class AccountPasswordTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_active_users_of_every_role_can_open_password_change_form(): void
+    public function test_active_users_of_every_role_can_open_settings_with_password_form(): void
     {
         foreach ([
             'admin',
@@ -32,9 +32,9 @@ class AccountPasswordTest extends TestCase
 
             $this->flushSession();
             $this->actingAs($user)
-                ->get(route('account.password.edit'))
+                ->get(route('account.settings'))
                 ->assertOk()
-                ->assertSee(route('account.password.edit'))
+                ->assertSee(route('account.password.update'))
                 ->assertSee('Ganti Password');
         }
     }
@@ -56,7 +56,7 @@ class AccountPasswordTest extends TestCase
                 'password' => $newPassword,
                 'password_confirmation' => $newPassword,
             ])
-            ->assertRedirect(route('account.password.edit'))
+            ->assertRedirect(route('account.settings'))
             ->assertSessionHas('success');
 
         $this->assertAuthenticatedAs($user);
@@ -84,11 +84,11 @@ class AccountPasswordTest extends TestCase
                 'password' => $newPassword,
                 'password_confirmation' => $newPassword,
             ])
-            ->assertRedirect(route('account.password.edit'));
+            ->assertRedirect(route('account.settings'));
 
         $this->withSession(['password_hash_web' => $oldPasswordHash])
             ->actingAs($user->fresh())
-            ->get(route('account.password.edit'))
+            ->get(route('account.settings'))
             ->assertRedirect(route('login'));
     }
 
@@ -100,14 +100,14 @@ class AccountPasswordTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->from(route('account.password.edit'))
+            ->from(route('account.settings'))
             ->patch(route('account.password.update'), [
                 'current_password' => 'PasswordSalah123!',
                 'password' => 'PasswordBaru456!',
                 'password_confirmation' => 'PasswordBaru456!',
             ])
-            ->assertRedirect(route('account.password.edit'))
-            ->assertSessionHasErrors('current_password');
+            ->assertRedirect(route('account.settings'))
+            ->assertSessionHasErrors('current_password', null, 'password');
 
         $this->assertTrue(Hash::check('PasswordAwal123!', $user->fresh()->password));
     }
@@ -120,14 +120,14 @@ class AccountPasswordTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->from(route('account.password.edit'))
+            ->from(route('account.settings'))
             ->patch(route('account.password.update'), [
                 'current_password' => 'PasswordAwal123!',
                 'password' => 'Short123!',
                 'password_confirmation' => 'Short123!',
             ])
-            ->assertRedirect(route('account.password.edit'))
-            ->assertSessionHasErrors('password');
+            ->assertRedirect(route('account.settings'))
+            ->assertSessionHasErrors('password', null, 'password');
     }
 
     public function test_new_password_must_differ_from_current_password(): void
@@ -139,19 +139,19 @@ class AccountPasswordTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->from(route('account.password.edit'))
+            ->from(route('account.settings'))
             ->patch(route('account.password.update'), [
                 'current_password' => $password,
                 'password' => $password,
                 'password_confirmation' => $password,
             ])
-            ->assertRedirect(route('account.password.edit'))
-            ->assertSessionHasErrors('password');
+            ->assertRedirect(route('account.settings'))
+            ->assertSessionHasErrors('password', null, 'password');
     }
 
     public function test_password_change_routes_reject_guests(): void
     {
-        $this->get(route('account.password.edit'))
+        $this->get(route('account.settings'))
             ->assertRedirect(route('login'));
 
         $this->patch(route('account.password.update'), [
@@ -167,7 +167,7 @@ class AccountPasswordTest extends TestCase
             'is_active' => true,
             'password' => 'PasswordAwal123!',
         ]);
-        $this->from(route('account.password.edit'));
+        $this->from(route('account.settings'));
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $this->actingAs($user)
@@ -176,7 +176,7 @@ class AccountPasswordTest extends TestCase
                     'password' => 'PasswordBaru456!',
                     'password_confirmation' => 'PasswordBaru456!',
                 ])
-                ->assertRedirect(route('account.password.edit'));
+                ->assertRedirect(route('account.settings'));
         }
 
         $this->actingAs($user)
@@ -196,7 +196,7 @@ class AccountPasswordTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->get(route('account.password.edit'))
+            ->get(route('account.settings'))
             ->assertRedirect(route('login'))
             ->assertSessionHasErrors('email');
     }

@@ -10,6 +10,7 @@ use App\Http\Controllers\ApprovalWorkflowController;
 use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\VerifikasiController;
 use App\Http\Controllers\AccountPasswordController;
+use App\Http\Controllers\AccountSettingsController;
 
 Route::get('/', function () {
     if (!auth()->check()) {
@@ -52,7 +53,12 @@ Route::middleware(['auth', 'active', 'auth.session'])->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    Route::get('/akun/password', [AccountPasswordController::class, 'edit'])
+    Route::get('/akun', [AccountSettingsController::class, 'edit'])
+        ->name('account.settings');
+    Route::patch('/akun/profil', [AccountSettingsController::class, 'updateProfile'])
+        ->middleware('throttle:5,1')
+        ->name('account.profile.update');
+    Route::redirect('/akun/password', '/akun')
         ->name('account.password.edit');
     Route::patch('/akun/password', [AccountPasswordController::class, 'update'])
         ->middleware('throttle:5,1')
