@@ -22,7 +22,7 @@ use Throwable;
 
 class PermohonanController extends Controller
 {
-    public function index(Request $request, PermohonanTimeline $timeline)
+    public function index(Request $request, PermohonanTimeline $timeline, ApprovalStageService $workflow)
     {
         abort_unless(
             $request->user()->isKelurahan()
@@ -52,6 +52,22 @@ class PermohonanController extends Controller
         }
 
         $permohonans = $query->paginate(10)->withQueryString();
+
+        $permohonans->getCollection()->loadMissing([
+            'layanan.persyaratans',
+            'dokumenPersyaratans',
+        ]);
+
+        foreach ($permohonans as $item) {
+            $item->setAttribute(
+                'can_submit_ttd_warga',
+                $workflow->canSubmitTtdWarga(
+                    $request->user(),
+                    $item
+                )
+            );
+        }
+
         $timeline->attachTo($permohonans);
 
         $kelurahanId =
@@ -113,11 +129,16 @@ class PermohonanController extends Controller
                 !$persyaratan->butuh_ttd_warga
                 && str_contains(strtolower($persyaratan->nama), 'ktp')
             )
+            ->sortBy('id')
             ->values();
+
+        // OCR selalu mengisi persyaratan KTP pertama menurut urutan katalog.
+        // Ini menghindari FO mengunggah foto yang sama dua kali saat submit.
+        $ocrKtpAutoTarget = $ocrKtpPersyaratans->first();
 
         return view(
             'permohonan.create',
-            compact('layanan', 'fields', 'ocrKtpPersyaratans')
+            compact('layanan', 'fields', 'ocrKtpPersyaratans', 'ocrKtpAutoTarget')
         );
     }
 
@@ -152,10 +173,10 @@ class PermohonanController extends Controller
             ]);
 
             return redirect()
-                ->route('kelurahan.pengajuan.ttd-warga', $permohonan)
+                ->route('kelurahan.pengajuan.detail', $permohonan)
                 ->with(
                     'success',
-                    'Permohonan disimpan. Silakan cetak surat pernyataan warga untuk ditandatangani.'
+                    'Dokumen tanda tangan warga berhasil diunggah. Periksa detail pengajuan untuk melanjutkan ke Kasi Pemerintahan.'
                 );
         }
 
@@ -311,10 +332,10 @@ class PermohonanController extends Controller
         }
 
         return redirect()
-            ->route('kelurahan.pengajuan.ttd-warga', $permohonan)
+            ->route('kelurahan.pengajuan.detail', $permohonan)
             ->with(
                 'success',
-                'File tanda tangan berhasil disimpan. Periksa kelengkapan sebelum mengirim ke Kasi Pemerintahan.'
+                'Dokumen tanda tangan berhasil diunggah. Periksa detail pengajuan sebelum mengirim ke Kasi Pemerintahan.'
             );
     }
 
@@ -361,12 +382,18 @@ class PermohonanController extends Controller
 
         $canComplete = $workflow->canComplete($user, $permohonan);
 
+        $canSubmitTtdWarga = $workflow->canSubmitTtdWarga(
+            $user,
+            $permohonan
+        );
+
         return view('kelurahan.detail', compact(
             'permohonan',
             'arsip',
             'penerbitanAktif',
             'pencabutanMenunggu',
-            'canComplete'
+            'canComplete',
+            'canSubmitTtdWarga',
         ));
     }
 
@@ -613,6 +640,7 @@ class PermohonanController extends Controller
         }
 
         $penerbitanBeromor = $permohonan->penerbitanSurats()
+            ->where('status', 'aktif')
             ->whereNotNull('nomor_surat')
             ->where('nomor_surat', '<>', '')
             ->whereNotNull('verification_token')

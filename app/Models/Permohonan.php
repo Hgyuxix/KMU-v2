@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Permohonan extends Model
 {
@@ -123,5 +124,10 @@ class Permohonan extends Model
     public function penerbitanSurats(): HasMany
     {
         return $this->hasMany(PenerbitanSurat::class);
+    }
+
+    public function registrasiSurat(): HasOne
+    {
+        return $this->hasOne(RegistrasiSurat::class, 'permohonan_id', 'id');
     }
 }

@@ -322,7 +322,7 @@ class PermohonanService
         $ktpPersyaratans = $layanan->persyaratans->filter(
             fn ($persyaratan) => !$persyaratan->butuh_ttd_warga
                 && str_contains(strtolower($persyaratan->nama), 'ktp')
-        )->values();
+        )->sortBy('id')->values();
 
         if ($ocrToken) {
             $session = $request->session()->get(
@@ -333,26 +333,18 @@ class PermohonanService
                 is_array($session) &&
                 !empty($session['path']) &&
                 !empty($session['expires_at']) &&
+                isset($session['user_id']) &&
+                $request->user() !== null &&
                 $session['expires_at'] >= now()->timestamp &&
-                (
-                    !isset($session['user_id']) ||
-                    $session['user_id'] === $request->user()->id
-                ) &&
+                (int) $session['user_id'] === (int) $request->user()->id &&
                 file_exists($session['path']);
 
             if ($valid) {
-                $requestedRequirementId = $request->input(
-                    'ocr_ktp_persyaratan_id'
-                );
-
-                if (filled($requestedRequirementId)) {
-                    $ocrPersyaratan = $ktpPersyaratans->first(
-                        fn ($persyaratan) => (int) $persyaratan->id
-                            === (int) $requestedRequirementId
-                    );
-                } elseif ($ktpPersyaratans->count() === 1) {
-                    $ocrPersyaratan = $ktpPersyaratans->first();
-                }
+                // Target OCR tidak dipilih manual. Foto KTP pertama selalu
+                // ditempatkan pada persyaratan KTP pertama di katalog layanan.
+                // Urutan ini juga menjadikan OCR sebagai KTP ahli waris pertama
+                // pada layanan Ahli Waris.
+                $ocrPersyaratan = $ktpPersyaratans->first();
 
                 if ($ocrPersyaratan) {
                     $originalName = $session['original_name'] ?? 'KTP';
@@ -1570,7 +1562,7 @@ class PermohonanService
             if ($serviceFourteenKtp && $activeCount !== $heirCount) {
                 throw ValidationException::withMessages([
                     'data_surat.ahli_waris' => sprintf(
-                        'Jumlah KTP aktif (%d) harus sama dengan jumlah ahli waris (%d).',
+                        'Jumlah KTP aktif (%d) harus sama dengan jumlah ahli waris (%d). Jika ada ahli waris yang mengundurkan diri, batalkan permohonan ini melalui menu Pencabutan dan ajukan permohonan baru — jangan kurangi jumlah ahli waris lewat revisi.',
                         $activeCount,
                         $heirCount
                     ),

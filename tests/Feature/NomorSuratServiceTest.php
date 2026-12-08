@@ -146,12 +146,14 @@ class NomorSuratServiceTest extends TestCase
         Carbon::setTestNow('2026-09-01 10:00:00');
 
         $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Uji R15']);
-        $layananTte = Layanan::create([
+        $layananTte = Layanan::forceCreate([
+            'id' => 99,
             'nama' => 'Layanan TTE R15',
             'aktif' => true,
             'alur_tte' => 'lurah_saja',
         ]);
-        $layananTanpaTte = Layanan::create([
+        $layananTanpaTte = Layanan::forceCreate([
+            'id' => 100,
             'nama' => 'Layanan Tanpa TTE R15',
             'aktif' => true,
             'alur_tte' => 'tanpa_tte',

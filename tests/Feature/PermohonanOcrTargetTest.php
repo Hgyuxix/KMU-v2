@@ -83,7 +83,7 @@ class PermohonanOcrTargetTest extends TestCase
         ]);
     }
 
-    public function test_multiple_ktp_requirements_require_an_explicit_target(): void
+    public function test_multiple_ktp_requirements_assign_ocr_to_the_first_target(): void
     {
         [, $fo, $layanan] = $this->createApplicationContext();
         $ktpPemohon = $this->createRequirement($layanan, 'Fotokopi KTP Pemohon');
@@ -96,7 +96,7 @@ class PermohonanOcrTargetTest extends TestCase
             ->assertOk()
             ->assertSee('name="ocr_ktp_persyaratan_id"', false)
             ->assertSee('value="' . $ktpPemohon->id . '"', false)
-            ->assertSee('value="' . $ktpAhliWaris->id . '"', false);
+            ->assertDontSee('<select name="ocr_ktp_persyaratan_id"', false);
 
         $this->withSession($this->ocrSession($token, $path, 'ktp-ocr.png', $fo))
             ->actingAs($fo)
@@ -104,9 +104,11 @@ class PermohonanOcrTargetTest extends TestCase
                 route('permohonan.store', $layanan),
                 $this->citizenPayload([
                     'ocr_ktp_token' => $token,
+                    // Target lama yang dimanipulasi harus tidak mengubah
+                    // pemetaan otomatis ke KTP pertama.
                     'ocr_ktp_persyaratan_id' => $ktpAhliWaris->id,
                     'persyaratan' => [
-                        $ktpPemohon->id => $this->fakePng('ktp-pemohon.png'),
+                        $ktpAhliWaris->id => $this->fakePng('ktp-ahli-waris.png'),
                     ],
                 ])
             )
@@ -114,16 +116,39 @@ class PermohonanOcrTargetTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('dokumen_persyaratans', [
-            'persyaratan_id' => $ktpPemohon->id,
-            'file_original_name' => 'ktp-pemohon.png',
+            'persyaratan_id' => $ktpAhliWaris->id,
+            'file_original_name' => 'ktp-ahli-waris.png',
         ]);
         $this->assertDatabaseHas('dokumen_persyaratans', [
-            'persyaratan_id' => $ktpAhliWaris->id,
+            'persyaratan_id' => $ktpPemohon->id,
             'file_original_name' => 'ktp-ocr.png',
         ]);
     }
 
-    public function test_multiple_ktp_requirements_never_auto_assign_ocr_to_the_first_one(): void
+    public function test_ocr_token_without_an_owner_cannot_satisfy_a_requirement(): void
+    {
+        [, $fo, $layanan] = $this->createApplicationContext();
+        $ktp = $this->createRequirement($layanan, 'Fotokopi KTP Pemohon');
+        $token = Str::random(40);
+        $path = $this->createOcrSessionFile('ktp-tanpa-pemilik.png');
+
+        $session = $this->ocrSession($token, $path, 'ktp-tanpa-pemilik.png', $fo);
+        unset($session['ocr_ktp'][$token]['user_id']);
+
+        $this->withSession($session)
+            ->from(route('permohonan.create', $layanan))
+            ->actingAs($fo)
+            ->post(route('permohonan.store', $layanan), $this->citizenPayload([
+                'ocr_ktp_token' => $token,
+                'ocr_ktp_persyaratan_id' => $ktp->id,
+            ]))
+            ->assertRedirect(route('permohonan.create', $layanan))
+            ->assertSessionHasErrors('persyaratan.' . $ktp->id);
+
+        $this->assertSame(0, Permohonan::where('layanan_id', $layanan->id)->count());
+    }
+
+    public function test_multiple_ktp_requirements_auto_assign_ocr_to_the_first_one(): void
     {
         [, $fo, $layanan] = $this->createApplicationContext();
         $ktpPemohon = $this->createRequirement($layanan, 'Fotokopi KTP Pemohon');
@@ -139,14 +164,17 @@ class PermohonanOcrTargetTest extends TestCase
                 $this->citizenPayload([
                     'ocr_ktp_token' => $token,
                     'persyaratan' => [
-                        $ktpPemohon->id => $this->fakePng('ktp-pemohon.png'),
+                        $ktpAhliWaris->id => $this->fakePng('ktp-ahli-waris.png'),
                     ],
                 ])
             )
-            ->assertRedirect(route('permohonan.create', $layanan))
-            ->assertSessionHasErrors('persyaratan.' . $ktpAhliWaris->id);
+            ->assertRedirect(route('kelurahan.index'))
+            ->assertSessionHasNoErrors();
 
-        $this->assertSame(0, Permohonan::where('layanan_id', $layanan->id)->count());
+        $this->assertDatabaseHas('dokumen_persyaratans', [
+            'persyaratan_id' => $ktpPemohon->id,
+            'file_original_name' => 'ktp-ambigu.png',
+        ]);
     }
 
     public function test_ocr_file_larger_than_selected_requirement_limit_cannot_satisfy_it(): void

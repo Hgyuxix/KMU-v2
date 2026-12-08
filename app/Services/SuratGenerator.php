@@ -25,6 +25,7 @@ class SuratGenerator
         $permohonan->load([
             'layanan.templateSurat',
             'kelurahan',
+            'registrasiSurat',
         ]);
 
         $template = $permohonan->layanan->templateSurat;
@@ -105,6 +106,15 @@ class SuratGenerator
         }
 
         $nomorSurat = $permohonan->nomor_surat ?? '';
+        // Generator eagerly loads this relation for persisted applications.  Do
+        // not lazy-load it for an in-memory preview/fixture, where no database
+        // relation exists to resolve.
+        $registrasiSurat = $permohonan->relationLoaded('registrasiSurat')
+            ? $permohonan->getRelation('registrasiSurat')
+            : null;
+        $nomorRegistrasiKelurahan = $registrasiSurat?->nomor_registrasi ?? '';
+        $tanggalRegistrasiKelurahan = $registrasiSurat?->tanggal_registrasi
+            ?->translatedFormat('d F Y') ?? '';
 
         $nik = app(NikEncryptionService::class)->decrypt(
             $permohonan->nik
@@ -120,6 +130,8 @@ class SuratGenerator
 
         $replacements = [
             '{{ nomor_surat }}' => (string) $nomorSurat,
+            '{{ nomor_registrasi_kelurahan }}' => (string) $nomorRegistrasiKelurahan,
+            '{{ tanggal_registrasi_kelurahan }}' => (string) $tanggalRegistrasiKelurahan,
 
             '{{ nama_lengkap }}' => (string) $permohonan->nama_lengkap,
 

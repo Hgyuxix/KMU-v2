@@ -38,6 +38,12 @@ class PersyaratanSeeder extends Seeder
                         'wajib' => false,
                         'jumlah_file' => 1,
                     ],
+                    [
+                        'nama' => 'Surat Keterangan Tidak Mampu ditandatangani (hasil scan)',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
+                        'jumlah_file' => 1,
+                    ],
                 ],
             ],
 
@@ -60,6 +66,12 @@ class PersyaratanSeeder extends Seeder
                     [
                         'nama' => 'Surat Pengantar RT/RW',
                         'wajib' => true,
+                        'jumlah_file' => 1,
+                    ],
+                    [
+                        'nama' => 'Surat bertanda tangan dan bermaterai (hasil scan)',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
                         'jumlah_file' => 1,
                     ],
                 ],
@@ -130,6 +142,12 @@ class PersyaratanSeeder extends Seeder
                         'wajib' => false,
                         'jumlah_file' => 1,
                     ],
+                    [
+                        'nama' => 'Surat Pengantar Cerai ditandatangani (hasil scan)',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
+                        'jumlah_file' => 1,
+                    ],
                 ],
             ],
 
@@ -174,6 +192,12 @@ class PersyaratanSeeder extends Seeder
                         'wajib' => true,
                         'jumlah_file' => 1,
                     ],
+                    [
+                        'nama' => 'Surat Keterangan Santunan Kematian ditandatangani (hasil scan)',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
+                        'jumlah_file' => 1,
+                    ],
                 ],
             ],
 
@@ -213,6 +237,12 @@ class PersyaratanSeeder extends Seeder
                         'wajib' => false,
                         'jumlah_file' => 1,
                     ],
+                    [
+                        'nama' => 'Surat Keterangan/Pengantar ditandatangani pemohon (hasil scan)',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
+                        'jumlah_file' => 1,
+                    ],
                 ],
             ],
 
@@ -228,17 +258,17 @@ class PersyaratanSeeder extends Seeder
                         'jumlah_file' => 1,
                     ],
                     [
+                        'nama' => 'Surat Keterangan Penghasilan bermaterai',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
+                    ],
+                    [
                         'nama' => 'Fotokopi Kartu Keluarga',
                         'wajib' => true,
                         'jumlah_file' => 1,
                     ],
                     [
                         'nama' => 'Surat Pengantar RT/RW',
-                        'wajib' => true,
-                        'jumlah_file' => 1,
-                    ],
-                    [
-                        'nama' => 'Surat Keterangan Penghasilan bermaterai',
                         'wajib' => true,
                         'jumlah_file' => 1,
                     ],
@@ -276,6 +306,12 @@ class PersyaratanSeeder extends Seeder
                         'wajib' => true,
                         'jumlah_file' => 1,
                     ],
+                    [
+                        'nama' => 'Surat bertanda tangan dan bermaterai (hasil scan)',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
+                        'jumlah_file' => 1,
+                    ],
                 ],
             ],
 
@@ -305,10 +341,16 @@ class PersyaratanSeeder extends Seeder
                         'wajib' => false,
                         'jumlah_file' => 1,
                     ],
+                    [
+                        'nama' => 'Surat Keterangan/Pengantar Usaha ditandatangani pemohon (hasil scan)',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
+                        'jumlah_file' => 1,
+                    ],
                 ],
             ],
 
-            // =====================================================
+                        // =====================================================
             // 14. AHLI WARIS
             // =====================================================
             [
@@ -338,6 +380,12 @@ class PersyaratanSeeder extends Seeder
                     [
                         'nama' => 'Surat Pengantar RT/RW',
                         'wajib' => true,
+                        'jumlah_file' => 1,
+                    ],
+                    [
+                        'nama' => 'Surat bertanda tangan dan bermaterai (hasil scan)',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
                         'jumlah_file' => 1,
                     ],
                 ],
@@ -397,6 +445,12 @@ class PersyaratanSeeder extends Seeder
                     [
                         'nama' => 'Dokumen Pendukung KUA',
                         'wajib' => false,
+                        'jumlah_file' => 1,
+                    ],
+                    [
+                        'nama' => 'Surat Keterangan Wali Hakim ditandatangani mempelai (hasil scan)',
+                        'wajib' => true,
+                        'butuh_ttd_warga' => true,
                         'jumlah_file' => 1,
                     ],
                 ],
@@ -471,6 +525,9 @@ class PersyaratanSeeder extends Seeder
         // Pemetaan ini mempertahankan ID dokumen pada permohonan aktif.
         $legacyAliases = [
             'Surat Pernyataan Belum Menikah' => [
+                'Surat bertanda tangan dan bermaterai (hasil scan)' => [
+                    'Surat Pengantar Cerai ditandatangani pemohon (hasil scan)',
+                ],
                 'Fotokopi Kartu Keluarga' => [
                     'Fotokopi Kartu Keluarga (KK)',
                 ],
@@ -501,6 +558,15 @@ class PersyaratanSeeder extends Seeder
 
                 $persyaratan['wajib'] = (bool) (
                     $persyaratan['wajib'] ?? true
+                );
+
+                $persyaratan['tipe_file'] = $persyaratan['tipe_file']
+                    ?? 'pdf,jpg,jpeg,png';
+                $persyaratan['maks_size'] = (int) (
+                    $persyaratan['maks_size'] ?? 5120
+                );
+                $persyaratan['butuh_ttd_warga'] = (bool) (
+                    $persyaratan['butuh_ttd_warga'] ?? false
                 );
 
                 $canonicalName = $persyaratan['nama'];
@@ -541,6 +607,7 @@ class PersyaratanSeeder extends Seeder
             // Record dan relasi dokumen historis tetap dipertahankan.
             Persyaratan::where('layanan_id', $layanan->id)
                 ->whereNotIn('nama', $activeNames)
+                ->where('butuh_ttd_warga', false)
                 ->where('aktif', true)
                 ->update(['aktif' => false]);
         }

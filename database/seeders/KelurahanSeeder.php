@@ -17,6 +17,7 @@ class KelurahanSeeder extends Seeder
             [
                 'nama' => 'Kramat Utara',
                 'kode_wilayah' => '33.71.05.1001',
+                'kode_registrasi' => 'KRU',
                 'nama_lurah' => null,
                 'nip_lurah' => null,
                 'nama_sekretaris' => null,
@@ -25,6 +26,7 @@ class KelurahanSeeder extends Seeder
             [
                 'nama' => 'Kramat Selatan',
                 'kode_wilayah' => '33.71.05.1002',
+                'kode_registrasi' => 'KRS',
                 'nama_lurah' => null,
                 'nip_lurah' => null,
                 'nama_sekretaris' => null,
@@ -33,6 +35,7 @@ class KelurahanSeeder extends Seeder
             [
                 'nama' => 'Wates',
                 'kode_wilayah' => '33.71.05.1003',
+                'kode_registrasi' => 'WTS',
                 'nama_lurah' => null,
                 'nip_lurah' => null,
                 'nama_sekretaris' => null,
@@ -41,6 +44,7 @@ class KelurahanSeeder extends Seeder
             [
                 'nama' => 'Potrobangsan',
                 'kode_wilayah' => '33.71.05.1004',
+                'kode_registrasi' => 'PTR',
                 'nama_lurah' => null,
                 'nip_lurah' => null,
                 'nama_sekretaris' => null,
@@ -49,6 +53,7 @@ class KelurahanSeeder extends Seeder
             [
                 'nama' => 'Kedungsari',
                 'kode_wilayah' => '33.71.05.1005',
+                'kode_registrasi' => 'KDG',
                 'nama_lurah' => null,
                 'nip_lurah' => null,
                 'nama_sekretaris' => null,

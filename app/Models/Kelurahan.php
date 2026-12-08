@@ -12,8 +12,10 @@ class Kelurahan extends Model
     protected $fillable = [
         'nama',
         'kode_wilayah',
+        'kode_registrasi',
         'nama_lurah',
         'nip_lurah',
+        'nik_lurah',
         'nama_sekretaris',
         'nip_sekretaris',
     ];
@@ -25,5 +27,10 @@ class Kelurahan extends Model
 
     public function permohonans(): HasMany {
         return $this->hasMany(Permohonan::class);
+    }
+
+    public function registrasiSurats(): HasMany
+    {
+        return $this->hasMany(RegistrasiSurat::class);
     }
 }

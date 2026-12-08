@@ -1,6 +1,6 @@
 # Serah-terima deployment KMU v2
 
-Dokumen ini disiapkan untuk pengelola infrastruktur yang belum pernah mengenal sistem ini. Isinya merangkum fakta yang dapat diperiksa pada repo saat penulisan; bukan bukti bahwa deployment atau perubahan database telah dilakukan. Tidak ada migration atau operasi database yang dijalankan untuk serah-terima ini.
+Dokumen ini disiapkan untuk pengelola infrastruktur yang belum pernah mengenal sistem ini. Isinya merangkum fakta yang dapat diperiksa pada repo saat penulisan; bukan bukti bahwa deployment atau perubahan database produksi telah dilakukan. Pembaruan dokumen ini tidak menjalankan migration, seeder, atau perintah database ke database dev/produksi. Test dijalankan dengan SQLite in-memory seperti tercatat pada bagian [Status Fitur Nomor Registrasi Buku Kelurahan](#status-fitur-nomor-registrasi-buku-kelurahan-pemeriksaan-repo-8-desember-2026). Catatan audit pemilik per 4 Desember 2026 melaporkan empat migration registrasi telah dijalankan di **DATABASE PENGEMBANGAN saja**, bukan produksi; status migration produksi **BELUM TERVERIFIKASI**.
 
 ## Status dan batasan yang perlu diketahui
 
@@ -45,7 +45,7 @@ Konfigurasi juga membaca `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION`, `F
 
 ### Catatan database dan volume Compose
 
-`config/database.php` memakai SQLite dan `database/database.sqlite` sebagai default. [compose.yaml](../compose.yaml) memasang volume `kmu_db_data` pada `/var/lib/kmu-db`, tetapi tidak menetapkan `DB_DATABASE` ke path tersebut. Service `app` dan `vite` memakai `env_file: .env`. Nilai environment menjadi konfigurasi container saat container dibuat; mengubah `.env` tidak mengubah environment container yang sudah ada hanya dengan me-restart-nya. Buat ulang container agar mengambil nilai env baru. Pengelola harus memeriksa konfigurasi container yang berjalan dan memastikan `DB_DATABASE` menunjuk file persisten yang benar sebelum menjalankan operasi database.
+`config/database.php` memakai `database/database.sqlite` sebagai default SQLite lokal ([config/database.php:38](../config/database.php#L38)). Pada service Docker `app`, [compose.yaml:13](../compose.yaml#L13) menetapkan `DB_DATABASE=/var/lib/kmu-db/kec_magelang.sqlite` dan memasang volume ke `/var/lib/kmu-db` ([compose.yaml:18](../compose.yaml#L18)); backup container di bagian [Dokumen privat, backup, dan restore](#dokumen-privat-backup-dan-restore) memakai path yang sama. `DB_DATABASE` di dalam container **harus berupa path di filesystem container**, bukan path Windows host seperti `D:\...`. Path host yang tidak ada di container dapat membuat Laravel gagal membuka file database; laporan insiden 500 dengan pesan `Database file ... does not exist` berasal dari pemilik dan **BELUM TERVERIFIKASI** dari repo. Service `app` dan `vite` membaca `env_file: .env` ([compose.yaml:9](../compose.yaml#L9)); perubahan `.env` tidak mengubah environment container yang sudah dibuat. Setelah perubahan `.env`, buat ulang container terkait, lalu jalankan `php artisan optimize:clear` di konteks aplikasi.
 
 ---
 
@@ -102,6 +102,14 @@ touch database/database.sqlite   # atau path yang dikonfigurasi di DB_DATABASE
 
 **Document root** harus diarahkan ke `public/`, bukan ke root repo. Pastikan server web (Nginx/Apache) tidak mengekspos direktori `storage/`, `bootstrap/`, atau `app/`.
 
+### Checklist produksi non-Docker
+
+- Hapus marker development [public/hot](../public/hot) sebelum melayani trafik produksi; isi yang diperiksa adalah `http://127.0.0.1:5173`.
+- Setelah konfigurasi environment berubah, jalankan `php artisan optimize:clear` (perintah ini juga dipakai Dockerfile: [Dockerfile:58](../Dockerfile#L58)); sebelum aplikasi dipakai, siapkan cache produksi dengan `php artisan config:cache`, `php artisan route:cache`, dan `php artisan view:cache` ([ConfigCacheCommand.php:13](../vendor/laravel/framework/src/Illuminate/Foundation/Console/ConfigCacheCommand.php#L13), [RouteCacheCommand.php:11](../vendor/laravel/framework/src/Illuminate/Foundation/Console/RouteCacheCommand.php#L11), [ViewCacheCommand.php:12](../vendor/laravel/framework/src/Illuminate/Foundation/Console/ViewCacheCommand.php#L12)).
+- **Batas unggahan:** controller membatasi satu berkas ke paling banyak 10.240 KB atau nilai `maks_size` yang lebih rendah ([PermohonanController.php:263](../app/Http/Controllers/PermohonanController.php#L263), [PermohonanController.php:435](../app/Http/Controllers/PermohonanController.php#L435)). Nilai [docker/php.ini:2](../docker/php.ini#L2) dan [docker/php.ini:3](../docker/php.ini#L3) (`upload_max_filesize=16M`, `post_max_size=210M`) hanya bukti konfigurasi image Docker, bukan konfigurasi server non-Docker. Tetapkan nilai PHP dan batas body di Nginx (`client_max_body_size`) atau Apache yang tidak lebih rendah dari batas aplikasi; nilai total request dan konfigurasi final server **perlu diputuskan pengelola**.
+- **Reverse proxy dan cookie:** `bootstrap/app.php` saat ini mempercayai proxy `*` dan header `X-Forwarded-*` ([bootstrap/app.php:17](../bootstrap/app.php#L17)); alamat/rentang proxy yang benar untuk produksi **perlu diputuskan pengelola**. `SESSION_SECURE_COOKIE` dan `SESSION_DOMAIN` dibaca dari environment ([session.php:159](../config/session.php#L159), [session.php:172](../config/session.php#L172)), tetapi nilai produksinya tidak ditetapkan repo. Aktifkan secure cookie saat memakai HTTPS dan tentukan domain cookie sesuai domain deployment.
+- **OCR:** Dockerfile memasang `python3`, `python3-pip`, `python3-venv`, `tesseract-ocr`, `libgl1`, `libglib2.0-0`, `libsm6`, `libxext6`, dan `libxrender1` ([Dockerfile:22](../Dockerfile#L22), [Dockerfile:25](../Dockerfile#L25), [Dockerfile:26](../Dockerfile#L26), [Dockerfile:28](../Dockerfile#L28), [Dockerfile:29](../Dockerfile#L29), [Dockerfile:30](../Dockerfile#L30)), lalu memasang modul Python dari `ocr/requirements.txt` ([Dockerfile:48](../Dockerfile#L48), [requirements.txt:1](../ocr/requirements.txt#L1), [requirements.txt:2](../ocr/requirements.txt#L2), [requirements.txt:3](../ocr/requirements.txt#L3), [requirements.txt:4](../ocr/requirements.txt#L4)): `Pillow`, `pytesseract`, `opencv-python`, dan `numpy`. Skrip meminta bahasa Tesseract `ind+eng` ([ocr_ktp_v3.py:325](../ocr/ocr_ktp_v3.py#L325)), tetapi Dockerfile tidak memasang paket data bahasa Indonesia secara eksplisit; ketersediaan `ind` pada image **BELUM TERVERIFIKASI**. Untuk server non-Docker, pasang binary dan modul yang dibutuhkan serta verifikasi data bahasa `ind` dan `eng`; versi/paket sistem final **perlu diputuskan pengelola**.
+
 ### Setelah instalasi — jalankan migration
 
 ```sh
@@ -143,6 +151,18 @@ php -r "echo base64_encode(random_bytes(32));"
 
 Turnstile dibutuhkan agar halaman login dapat memproses login. Daftarkan domain di [dash.cloudflare.com](https://dash.cloudflare.com) → Turnstile → Add Site, pilih "Managed" atau "Invisible", salin Site Key dan Secret Key ke `.env`. Untuk staging/pengujian lokal gunakan kunci uji publik Cloudflare yang ada di komentar `.env.example` — kunci tersebut selalu lulus dan **tidak boleh** dipakai di produksi.
 
+### Runbook NIK encryption dan rotasi key
+
+`NIK_ENCRYPTION_KEY` adalah Base64 dari tepat 32 byte acak untuk AES-256-GCM. Nilai ini tidak boleh dimasukkan ke Git, parameter command, log, ticket, atau output CI. Buat key dengan `php -r "echo base64_encode(random_bytes(32));"`, simpan di secret manager yang aksesnya dibatasi, dan buat salinan pemulihan terenkripsi di lokasi terpisah dari backup database. Ciphertext tidak memuat salinan key: jika key aktif hilang, NIK yang dibuat dengan key tersebut tidak dapat dipulihkan.
+
+Kolom yang saat ini menyimpan NIK terenkripsi adalah `permohonans.nik`, `kelurahans.nik_lurah`, dan `pejabat_kecamatan.nik_camat`. Semua penulisan aplikasi harus melalui `NikEncryptionService`; pesan kesalahan operasional tidak boleh menyertakan ciphertext, NIK plaintext, atau nilai key.
+
+**Pemulihan:** pulihkan database dan dokumen sebagai satu pasangan, lalu gunakan secret `NIK_ENCRYPTION_KEY` yang sama dengan saat ciphertext dibuat sebelum aplikasi dibuka kembali. Validasi pada lingkungan terisolasi dengan membaca sampel yang disetujui pemilik data; jangan menyalin NIK ke log atau bukti uji.
+
+**Rotasi:** versi aplikasi saat ini belum memiliki command rotasi yang aman. Format ciphertext tidak membawa key identifier dan konfigurasi hanya menerima satu key aktif, sehingga mengganti environment key sebelum seluruh record dire-enkripsi akan membuat sebagian data tidak dapat dibaca. Jangan melakukan rotasi langsung pada produksi atau development database.
+
+Sebelum rotasi dapat disetujui, pengelola harus meminta tooling yang diuji untuk: (1) mengambil backup terverifikasi dan menguji restore, (2) menghentikan penulisan melalui maintenance mode, (3) memuat key lama dan baru hanya dari secret manager, (4) mendekripsi lalu mengenkripsi ulang ketiga kolom di atas dalam batch yang dapat dilanjutkan, (5) memvalidasi setiap hasil dengan decrypt memakai key baru tanpa mencetak plaintext, (6) mencatat hanya ID record dan status kegagalan, (7) mempertahankan key lama sampai seluruh validasi dan smoke test selesai, dan (8) menyediakan rollback dari backup jika ada record gagal didekripsi atau proses terhenti. Record yang gagal tidak boleh ditimpa; investigasi dilakukan pada salinan terisolasi. Setelah validasi selesai, ubah secret aktif, restart aplikasi secara terkendali, lakukan smoke test, dan simpan key lama sesuai retensi insiden sebelum pemusnahan yang disetujui.
+
 ---
 
 ## Provisioning instalasi baru
@@ -170,7 +190,8 @@ Urutan berikut ditujukan untuk membuat instalasi produksi dari database kosong. 
    - Buat akun ber-role `camat`, isi NIP (18 angka); kolom Kelurahan boleh kosong atau dipilih.
    - Hanya satu akun aktif Lurah per Kelurahan dan satu akun aktif Camat yang diakui sebagai penandatangan. Jika ada lebih dari satu akun aktif untuk posisi yang sama, cetak final ditolak dengan pesan penyebab.
    - Untuk mengganti pejabat di kemudian hari: nonaktifkan akun pejabat lama, lalu buat akun baru dengan nama dan NIP yang sesuai.
-7. Sampaikan kredensial awal secara aman. Pada login pertama, setiap pengguna wajib mengganti password awal melalui menu **Ganti Password** sebelum melanjutkan penggunaan rutin.
+   - Nama dan email akun ber-role `lurah` dan `camat` dikunci pada Pengaturan Akun; perubahan profil untuk role tersebut ditolak selain oleh administrator ([AccountSettingsController.php:17](../app/Http/Controllers/AccountSettingsController.php#L17), [AccountSettingsController.php:29](../app/Http/Controllers/AccountSettingsController.php#L29)).
+7. Sampaikan kredensial awal secara aman dan **anjurkan** pengguna mengganti password awal melalui **Pengaturan Akun**. Perubahan password tersedia untuk pengguna login, tetapi penggantian pada login pertama **tidak dipaksakan**: login memvalidasi kredensial lalu menjalankan `Auth::attempt` tanpa pemeriksaan wajib-ganti-password ([AuthController.php:34](../app/Http/Controllers/AuthController.php#L34), [AuthController.php:55](../app/Http/Controllers/AuthController.php#L55)). Ini merupakan gap implementasi; tidak ditemukan flag atau middleware pemaksaan dalam pemeriksaan kode.
 8. Lakukan smoke test; lihat [Checklist smoke test](#checklist-smoke-test).
 
 ### Slot scan tanda tangan warga
@@ -179,6 +200,7 @@ Database yang sudah berjalan (bukan instalasi baru) memerlukan dua patch SQL set
 
 - [Patch slot TTD](../database/patches/2026-11-slot-ttd.sql) menambahkan slot untuk layanan 2, 10, dan 14 jika kombinasi layanan/nama belum ada, serta mengaktifkan `butuh_ttd_warga` untuk persyaratan ID 113 pada layanan 7. Flag `butuh_ttd_warga` aktif pada instalasi baru; database lama perlu patch ini.
 - [Patch template layanan 7](../database/patches/2026-11-template-layanan7.sql) memindahkan blok registrasi Kelurahan ke atas tanda tangan pemohon, hanya jika isi template masih persis dengan teks lama.
+- **Patch nomor registrasi 2026-12** (`database/patches/2026-12-patch-nomor-registrasi.sql`) belum ditemukan di repo dan bukan patch yang dapat dijalankan. Jika disediakan serta disetujui, urutannya sesudah patch template layanan 7; hasil yang diharapkan dan query sebelum/sesudah ada di bagian [Status Fitur Nomor Registrasi Buku Kelurahan](#status-fitur-nomor-registrasi-buku-kelurahan-pemeriksaan-repo-8-desember-2026).
 
 Jika isi template di database sudah berbeda dari teks lama, patch template mengubah 0 baris tanpa error; periksa isinya dengan:
 ```sql
@@ -186,6 +208,12 @@ SELECT isi_template FROM template_surats WHERE layanan_id = 7;
 ```
 
 Kedua patch hanya untuk database yang sudah berjalan; instalasi baru **tidak** perlu menjalankannya karena konfigurasi persyaratan tersedia di `database/reference/persyaratans.json` dan urutan template baru tersedia di `database/reference/template_surats.json`.
+
+### Migration dan kode registrasi buku kelurahan
+
+Untuk database yang sudah berisi data, empat migration berikut wajib diterapkan melalui prosedur migration yang disetujui: [2026_12_03_000000_sync_citizen_signature_requirements.php](../database/migrations/2026_12_03_000000_sync_citizen_signature_requirements.php#L1), [2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php](../database/migrations/2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php#L1), [2026_12_03_120001_create_registrasi_buku_counters_table.php](../database/migrations/2026_12_03_120001_create_registrasi_buku_counters_table.php#L1), dan [2026_12_03_120002_create_registrasi_surats_table.php](../database/migrations/2026_12_03_120002_create_registrasi_surats_table.php#L1). Catatan audit yang disebut di atas melaporkan migration ini sudah dijalankan pada database pengembangan saja; tidak ada pemeriksaan database produksi pada pembaruan dokumen ini.
+
+`database/reference/kelurahans.json` tidak memiliki `kode_registrasi` (hasil `rg '"kode_registrasi"' database/reference/kelurahans.json`: **No matches found**); command `kmu:muat-data-referensi` memasukkan baris JSON apa adanya ke tabel ([MuatDataReferensi.php:48](../app/Console/Commands/MuatDataReferensi.php#L48)). Pada database lama yang sudah berisi lima Kelurahan, migration `add_kode_registrasi_to_kelurahans_table` menambahkan kolom dan mengisi kode berdasarkan nama yang sudah ada ([migration:13](../database/migrations/2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php#L13), [migration:17](../database/migrations/2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php#L17)). Untuk instalasi kosong, urutan provisioning di atas menjalankan migration sebelum import JSON; karena JSON tidak memuat kode, migration tidak memiliki baris untuk di-backfill dan importer tidak mengisinya. `KelurahanSeeder` memiliki kelima kode, tetapi alur provisioning yang didokumentasikan memakai importer JSON dan melarang seeder produksi ([KelurahanSeeder.php:16](../database/seeders/KelurahanSeeder.php#L16), [larangan operasional](#larangan-operasional)). Tidak ditemukan patch atau command khusus untuk mengisi kode setelah import. Karena `RegistrasiSuratService` menolak alokasi jika kode kosong ([RegistrasiSuratService.php:82](../app/Services/RegistrasiSuratService.php#L82)), cara pengisian kode untuk instalasi baru atau baris yang tetap kosong **BELUM TERVERIFIKASI** dan perlu diputuskan pengelola sebelum fitur dipakai.
 
 ---
 
@@ -207,6 +235,8 @@ Semua peran berikut dibuktikan dari `app/Models/User.php` dan `routes/web.php`.
 
 Catatan: `kelurahan_id` diwajibkan pada saat buat/edit akun untuk role yang ada di kolom "Kelurahan wajib? = Ya". Kolom `kelurahan_id` pada akun `camat` boleh kosong atau dipilih. Jumlah akun per role tidak ditentukan sistem kecuali aturan satu akun aktif Lurah per Kelurahan dan satu akun aktif Camat sebagai penandatangan.
 
+Route `GET /akun` adalah halaman **Pengaturan Akun**; route `GET /akun/password` mengalihkan ke `/akun` ([routes/web.php:58](../routes/web.php#L58), [routes/web.php:63](../routes/web.php#L63)). Nama dan email role `lurah`/`camat` dikunci di controller; password tetap dapat diubah dari halaman Pengaturan Akun.
+
 ---
 
 ## Penomoran surat berurutan tahunan
@@ -218,6 +248,69 @@ Format nomor surat resmi adalah `470/{urutan}/KMU/{tahun}` (contoh: `470/0001/KM
 Counter tahun berjalan diinisialisasi otomatis dari nomor urut terbesar yang sudah ada pada `permohonans.nomor_surat` di tahun bersangkutan, sehingga nomor baru tidak bentrok dengan nomor lama berbasis ID. Nomor surat lama yang sudah terbit tidak diubah.
 
 Celah operasional: apabila permohonan yang telah memperoleh nomor surat kemudian diminta revisi (`requestRevision`), kolom `nomor_surat` dikosongkan. Nomor yang telah dialokasikan tersebut tidak dipakai ulang oleh sistem (menjadi jeda/gap pada urutan), dan saat permohonan diajukan serta disetujui kembali, permohonan akan memperoleh nomor urut baru.
+
+## Status Fitur Nomor Registrasi Buku Kelurahan (pemeriksaan repo 8 Desember 2026)
+
+### Backend dan status database
+
+- `RegistrasiSuratService`, relasi model `registrasiSurat`, dan pemanggilan alokasi dari `ApprovalStageService::markComplete()` tersedia di kode ([RegistrasiSuratService.php:14](../app/Services/RegistrasiSuratService.php#L14), [Permohonan.php:129](../app/Models/Permohonan.php#L129), [ApprovalStageService.php:507](../app/Services/ApprovalStageService.php#L507), [ApprovalStageService.php:531](../app/Services/ApprovalStageService.php#L531)).
+- Migration `sync_citizen_signature_requirements` mengonsolidasikan nama persyaratan dan menonaktifkan baris alias agar relasi historis tetap ada; implementasinya tidak menghapus data ([migration:14](../database/migrations/2026_12_03_000000_sync_citizen_signature_requirements.php#L14), [migration:70](../database/migrations/2026_12_03_000000_sync_citizen_signature_requirements.php#L70)). Catatan audit pemilik menyebut perubahan ini memperbaiki duplikasi `butuh_ttd_warga` yang sempat mengaitkan nama milik layanan 4 ke layanan 2; pelaksanaan migration pada database produksi **BELUM TERVERIFIKASI**.
+- Status eksekusi empat migration pada database pengembangan berasal dari catatan audit pemilik per 4 Desember, bukan pemeriksaan database dalam tugas ini. Produksi tidak diperiksa dan tidak boleh dianggap sudah dimigrasikan.
+
+### Template, patch, dan keputusan bisnis
+
+Enam template target adalah layanan 1, 4, 5, 6, 7, dan 11. Seeder masih memiliki baris `Nomor : {{ nomor_surat }}` untuk layanan target (contoh: [TemplateSuratSeeder.php:52](../database/seeders/TemplateSuratSeeder.php#L52), [TemplateSuratSeeder.php:145](../database/seeders/TemplateSuratSeeder.php#L145), [TemplateSuratSeeder.php:179](../database/seeders/TemplateSuratSeeder.php#L179), [TemplateSuratSeeder.php:213](../database/seeders/TemplateSuratSeeder.php#L213), [TemplateSuratSeeder.php:255](../database/seeders/TemplateSuratSeeder.php#L255), [TemplateSuratSeeder.php:336](../database/seeders/TemplateSuratSeeder.php#L336)). Format `470/{urutan}/KMU/{tahun}` adalah nomor surat internal ([NomorSuratService.php:80](../app/Services/NomorSuratService.php#L80)).
+
+Pemeriksaan SQLite `:memory:` memuat enam template dari `database/reference/template_surats.json`, lalu menjalankan patch [2026-11-template-layanan7.sql](../database/patches/2026-11-template-layanan7.sql). Patch 2026-11 memperbarui **0 baris** pada data reference saat ini; blok layanan 7 sudah berada sebelum blok tanda tangan, tetapi isi tersebut tidak lagi cocok dengan pola `WHERE isi_template = ...` pada patch lama ([patch:35](../database/patches/2026-11-template-layanan7.sql#L35)). Pemeriksaan bytes menemukan file JSON, seeder, dan patch 2026-11 semuanya LF (CRLF=0); nilai template hasil decode JSON juga LF, bukan CRLF. Patch 2026-11 menggunakan pencocokan persis, bukan `LIKE`/`REPLACE`, sehingga hasil 0 baris pada simulasi bukan akibat beda LF/CRLF. Apakah hasil patch 2026-11 cocok dengan pola yang dimaksud patch 2026-12 **BELUM TERVERIFIKASI**, karena patch 2026-12 tidak tersedia.
+
+```text
+Simulasi SQLite :memory: (input: database/reference/template_surats.json)
+target_rows_before=6
+keenam target: nomor_registrasi_kelurahan=False
+keenam target: tanggal_registrasi_kelurahan=False
+patch_2026_11_rows_updated=0
+service7_registration_block_before_signature=True
+service7_matches_old_patch_where_pattern=0
+patch_2026_12_exists=False
+json/seeder/patch 2026-11: CRLF=0
+decoded_template1_lf=True; decoded_template1_crlf=False
+```
+
+Placeholder `nomor_registrasi_kelurahan` dan `tanggal_registrasi_kelurahan` disiapkan oleh generator umum untuk template yang diproses ([SuratGenerator.php:23](../app/Services/SuratGenerator.php#L23), [SuratGenerator.php:28](../app/Services/SuratGenerator.php#L28), [SuratGenerator.php:133](../app/Services/SuratGenerator.php#L133)). Jika record registrasi belum ada, kedua nilainya menjadi string kosong ([SuratGenerator.php:112](../app/Services/SuratGenerator.php#L112)). Akan tetapi, kedua placeholder belum ada pada keenam template dalam reference JSON; hasil pemeriksaan di atas menunjukkan belum ada nomor registrasi yang akan tampil di surat.
+
+**Keputusan bisnis: BELUM TERVERIFIKASI.** Tidak ditemukan file `database/patches/2026-12-patch-nomor-registrasi.sql` pada repo (`glob database/patches/*.sql` hanya menemukan dua patch 2026-11). Karena itu belum ada bukti repo yang menentukan apakah nomor registrasi menjadi baris terpisah atau mengganti `{{ nomor_surat }}`. Jangan mengarang atau menjalankan patch yang belum tersedia.
+
+Urutan patch untuk template, apabila patch baru sudah disediakan dan ditinjau:
+
+1. Tinjau/jalankan [patch 2026-11 layanan 7](../database/patches/2026-11-template-layanan7.sql).
+2. `database/patches/2026-12-patch-nomor-registrasi.sql` — **BELUM TERVERIFIKASI; file belum ditemukan**, jadi belum dapat dijalankan atau disimulasikan.
+3. Sebelum dan sesudah patch yang disetujui, jalankan query baca-saja berikut pada database target. Sebelum perubahan, hasil reference saat ini adalah 0 baris; sesudah patch yang benar, harapannya **6 baris** (layanan 1, 4, 5, 6, 7, 11). Query tidak dijalankan pada database aplikasi dalam pemeriksaan ini.
+
+```sql
+SELECT layanan_id
+FROM template_surats
+WHERE layanan_id IN (1, 4, 5, 6, 7, 11)
+  AND isi_template LIKE '%{{ nomor_registrasi_kelurahan }}%'
+  AND isi_template LIKE '%{{ tanggal_registrasi_kelurahan }}%'
+ORDER BY layanan_id;
+```
+
+### Field layanan dan preview dummy
+
+- `jenis_usaha` dan `sumber_penghasilan` tidak ditemukan sebagai placeholder `{{ ... }}` pada seeder maupun reference template (pemeriksaan `rg` tidak menemukan hasil; parsing JSON juga menunjukkan keduanya `False` pada layanan target). Ini hanya membuktikan keduanya tidak dicetak dengan placeholder tersebut; apakah field dengan nama lain digunakan di redaksi **BELUM TERVERIFIKASI**.
+- Untuk layanan 2, definisi `2 => [...]` di [config/surat.php:94](../config/surat.php#L94) tidak memiliki field `keperluan`, dan template reference layanan 2 di [template_surats.json:13](../database/reference/template_surats.json#L13) juga tidak memiliki `{{ keperluan }}`. Klaim lama bahwa field itu sedang dikumpulkan oleh layanan 2 tidak didukung konfigurasi saat ini; pemakaian data lama di luar konfigurasi/template tersebut **BELUM TERVERIFIKASI**.
+- File `previewsurataktif.php` tidak ditemukan saat pencarian nama file (hasil glob: **No files matched**). `DummySuratPrintTest` mengiterasi layanan aktif, merender surat dummy dan menyimpan HTML/index untuk pemeriksaan placeholder ([DummySuratPrintTest.php:73](../tests/Feature/DummySuratPrintTest.php#L73), [DummySuratPrintTest.php:90](../tests/Feature/DummySuratPrintTest.php#L90), [DummySuratPrintTest.php:149](../tests/Feature/DummySuratPrintTest.php#L149)). Test tersebut bukan bukti fungsi yang sama dengan file lama; kesetaraan **BELUM TERVERIFIKASI**.
+
+### Hasil test
+
+Sebelum test, `phpunit.xml` menunjukkan `DB_CONNECTION=sqlite` dan `DB_DATABASE=:memory:` ([phpunit.xml:28](../phpunit.xml#L28), [phpunit.xml:29](../phpunit.xml#L29)). Run `php artisan test` pada pemeriksaan 8 Desember 2026 menghasilkan:
+
+```text
+Tests:    273 passed (3070 assertions)
+Duration: 41.59s
+```
+
+Tidak ada migration, seeder, atau query ke database dev/produksi yang dijalankan untuk pemeriksaan ini.
 
 ---
 
@@ -245,7 +338,11 @@ Untuk konfigurasi di belakang reverse proxy, rekomendasinya adalah bind port apl
 
 `config/filesystems.php` mendefinisikan disk `local` dengan root `storage/app/private` dan `serve=false`. Kode aplikasi menyimpan/membaca dokumen melalui disk lokal tersebut. Pastikan direktori itu persisten dan tidak disajikan langsung sebagai konten publik.
 
-Repo tidak mendefinisikan mekanisme, jadwal, retensi, enkripsi, atau tool backup/restore database produksi. Prosedur yang perlu disiapkan pengelola:
+Untuk Docker, database SQLite berada pada volume `kmu-v2_kmu_db_data` di path `/var/lib/kmu-db/kec_magelang.sqlite`; dokumen privat berada pada bind mount source di `storage/app/private`. Backup keduanya sebagai satu pasangan. Dockerfile memasang CLI `sqlite3` ([Dockerfile:12](../Dockerfile#L12)), sehingga operator dapat menggunakan prosedur backup SQLite yang konsisten saat aplikasi memasuki maintenance mode: `docker compose exec app sqlite3 /var/lib/kmu-db/kec_magelang.sqlite ".backup '/var/lib/kmu-db/kec_magelang.sqlite.backup'"`, lalu salin hasil backup dan arsip `storage/app/private` ke media di luar repository dengan akses terbatas. Jangan menyalin file SQLite aktif secara langsung.
+
+Restore harus dilakukan oleh pengelola setelah maintenance mode aktif dan backup tervalidasi: pulihkan database ke path volume yang sama serta arsip dokumen ke `storage/app/private`, pastikan permission proses PHP, lalu jalankan pemeriksaan baca-only/smoke test sebelum menonaktifkan maintenance mode. Restore tidak boleh menimpa database aktif tanpa konfirmasi dan backup pemulihan.
+
+Repo tidak mendefinisikan jadwal, retensi, enkripsi, atau tool backup/restore database produksi. Prosedur yang perlu disiapkan pengelola:
 
 1. Ambil backup database dan arsip `storage/app/private` sebagai satu titik pemulihan yang konsisten; catatan database merujuk berkas dokumen.
 2. Batasi akses dan lindungi backup yang berisi dokumen warga serta data NIK dengan kontrol yang sesuai.
@@ -283,7 +380,7 @@ Ringkasan ini mengacu pada [penerimaan.md](./penerimaan.md) dan [audit-layanan.m
 
 Jalankan urutan ini setelah provisioning selesai untuk memastikan fungsi inti bekerja:
 
-1. **Login admin** — masuk dengan akun admin yang dibuat `kmu:buat-admin`; pastikan halaman Manajemen Akun terbuka.
+1. **Login admin** — masuk dengan akun admin yang dibuat `kmu:buat-admin`; pastikan halaman Manajemen Akun dan **Pengaturan Akun** dapat dibuka.
 2. **Buat akun FO** — buat akun baru ber-role `fo`, pilih kelurahan; login dengan akun tersebut dan pastikan halaman Pengajuan terbuka.
 3. **Buat akun lurah dengan NIP** — kembali ke admin, buat akun ber-role `lurah`, pilih kelurahan, isi NIP 18 angka. Pastikan akun tersimpan.
 4. **Buat satu permohonan sampai preview** — login sebagai FO, buat permohonan baru pilih layanan yang aktif, lengkapi data, ajukan. Masuk ke Workflow sebagai Kasi/Lurah/Camat (sesuai alur layanan), setujui sampai status final. Buka halaman Preview surat; pastikan nama dan jabatan Lurah muncul dengan benar (bukan kosong atau "belum diisi").
@@ -296,11 +393,15 @@ Jalankan urutan ini setelah provisioning selesai untuk memastikan fungsi inti be
 Hal berikut tidak dapat ditentukan dari repo:
 
 - Domain/hostname publik dan terminasi HTTPS, sertifikat, serta konfigurasi reverse proxy.
-- Database produksi, lokasi persisten yang dipilih, kredensial, jaringan, dan siapa yang mengelola migration saat perubahan skema disetujui.
+- Database produksi, lokasi persisten yang dipilih, kredensial, jaringan, dan siapa yang mengelola migration saat perubahan skema disetujui; status migration produksi **BELUM TERVERIFIKASI**.
+- Cara mengisi `kode_registrasi` pada instalasi baru atau baris yang masih kosong; importer reference saat ini tidak mengisi kolom tersebut.
+- Keputusan bisnis posisi nomor registrasi di template surat serta keberadaan/isi patch 2026-12.
+- Kesetaraan fungsi `previewsurataktif.php` dengan test render dummy; file lama tidak ada di repo untuk dibandingkan.
 - Sistem backup, enkripsi, lokasi salinan, retensi, jadwal, pemilik, serta frekuensi uji restore.
 - Monitoring, alerting, pengumpulan log, kebijakan retensi, dan penanggung jawab respons insiden.
 - Nilai produksi Turnstile dan pengelolaan rahasia `APP_KEY`/`NIK_ENCRYPTION_KEY`.
 - Server proses produksi dan strategi deployment yang menggantikan server development `artisan serve`/Vite pada Compose saat ini.
+- Paket/data bahasa Tesseract `ind` yang tersedia di server serta batas unggahan akhir PHP dan web server; nilai non-Docker **perlu diputuskan pengelola**.
 - Versi Node.js minimum yang diwajibkan di luar konteks Docker belum ditetapkan secara eksplisit di `package.json` (tidak ada `engines.node`); Dockerfile memakai Node 22 sebagai basis pengembangan.
 - Prosedur dan frekuensi rotasi `APP_KEY` dan `NIK_ENCRYPTION_KEY` apabila diperlukan.
 - Keputusan template untuk empat layanan yang belum aktif.

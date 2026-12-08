@@ -1104,23 +1104,7 @@ class WorkflowStageHardeningRegressionTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_fo_can_finish_finalization_without_uploading_an_archive(): void
-    {
-        [$fo, $layanan, $kelurahan] = $this->createSignatureRequirement();
-        $permohonan = $this->createPermohonan($layanan, $kelurahan, 'fo_finalisasi');
-        $permohonan->update(['nomor_surat' => '470/0004/KMU/2026']);
-
-        $this->actingAs($fo)
-            ->patch(route('workflow.finalize', $permohonan))
-            ->assertRedirect(route('kelurahan.index'));
-
-        $this->assertSame('selesai', $permohonan->fresh()->status);
-        $this->assertSame('selesai', $permohonan->fresh()->current_stage);
-        $this->assertSame('470/0004/KMU/2026', $permohonan->fresh()->nomor_surat);
-        $this->assertSame(0, $permohonan->dokumenPersyaratans()->count());
-    }
-
-    public function test_fo_can_manually_submit_valid_citizen_signature_after_upload(): void
+    public function test_fo_can_upload_valid_citizen_signature_and_submit_to_kasi(): void
     {
         [$fo, $layanan, $kelurahan, $persyaratan] = $this->createSignatureRequirement();
 
@@ -1135,22 +1119,20 @@ class WorkflowStageHardeningRegressionTest extends TestCase
             "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF"
         );
 
-        // CSRF tidak menjadi cakupan test workflow ini.
         $this->withoutMiddleware(
             \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class
         );
 
-        // FO mengunggah hasil tanda tangan warga.
         $response = $this->actingAs($fo)
             ->post(route('kelurahan.pengajuan.ttd-warga.upload', $permohonan), [
                 'ttd_warga' => [$persyaratan->id => $signedPdf],
             ]);
 
         $response->assertRedirect(
-            route('kelurahan.pengajuan.ttd-warga', $permohonan)
-        )->assertSessionHasNoErrors();
+            route('kelurahan.pengajuan.detail', $permohonan)
+        )
+            ->assertSessionHasNoErrors();
 
-        // Upload tidak otomatis memajukan tahap.
         $this->assertSame(
             'fo_ttd_warga',
             $permohonan->fresh()->current_stage
@@ -1159,26 +1141,36 @@ class WorkflowStageHardeningRegressionTest extends TestCase
         $document = $permohonan->dokumenPersyaratans()->sole();
 
         $this->assertSame('ttd_warga', $document->jenis);
+
         $this->assertTrue(
             Storage::disk('local')->exists($document->file_path)
         );
 
-        // Upload belum boleh membuat review.
         $this->assertDatabaseMissing('document_reviews', [
             'dokumen_persyaratan_id' => $document->id,
         ]);
 
-        // FO secara eksplisit mengirim pengajuan ke Kasi.
+        $otherKelurahan = Kelurahan::create(['nama' => 'Kelurahan TTD Lain']);
+        $otherFo = User::factory()->create([
+            'role' => 'fo',
+            'kelurahan_id' => $otherKelurahan->id,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($otherFo)
+            ->patch(route('workflow.submit', $permohonan))
+            ->assertForbidden();
+
         $this->actingAs($fo)
             ->patch(route('workflow.submit', $permohonan))
-            ->assertRedirect(route('kelurahan.index'));
+            ->assertRedirect(route('kelurahan.index'))
+            ->assertSessionHasNoErrors();
 
         $this->assertSame(
             'kasi_pemerintahan_review',
             $permohonan->fresh()->current_stage
         );
 
-        // Review baru dibuat setelah FO menekan tombol kirim.
         $this->assertDatabaseHas('document_reviews', [
             'dokumen_persyaratan_id' => $document->id,
             'stage' => 'kasi_pemerintahan_review',

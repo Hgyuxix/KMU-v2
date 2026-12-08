@@ -158,6 +158,51 @@ class SecurityHardeningTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_kecamatan_monitoring_role_cannot_download_private_documents(): void
+    {
+        Storage::fake('local');
+        $kelurahan = Kelurahan::create(['nama' => 'Kelurahan Monitoring']);
+        $kecamatan = User::factory()->create(['role' => 'kecamatan', 'is_active' => true]);
+        $layanan = Layanan::create(['nama' => 'Layanan Monitoring', 'aktif' => true]);
+        $persyaratan = Persyaratan::create([
+            'layanan_id' => $layanan->id,
+            'nama' => 'KTP',
+            'tipe_file' => 'jpg',
+            'maks_size' => 2048,
+            'wajib' => true,
+        ]);
+        $permohonan = Permohonan::create([
+            'layanan_id' => $layanan->id,
+            'kelurahan_id' => $kelurahan->id,
+            'nama_lengkap' => 'Warga Monitoring',
+            'tanggal_lahir' => '1995-05-05',
+            'nik' => 'encrypted_nik_sample',
+            'rt' => '01',
+            'rw' => '02',
+            'status' => 'diajukan',
+        ]);
+        $uuid = (string) Str::uuid();
+        $path = "dokumen/{$permohonan->id}/{$uuid}.jpg";
+        Storage::disk('local')->put($path, 'private document');
+        $dokumen = DokumenPersyaratan::create([
+            'permohonan_id' => $permohonan->id,
+            'persyaratan_id' => $persyaratan->id,
+            'uuid' => $uuid,
+            'file_path' => $path,
+            'file_original_name' => 'ktp.jpg',
+        ]);
+
+        $this->actingAs($kecamatan)
+            ->get(route('dashboard.pengajuan.show', $permohonan))
+            ->assertOk()
+            ->assertSee('Akses dokumen dibatasi')
+            ->assertDontSee(route('dokumen.file', $dokumen->uuid));
+
+        $this->actingAs($kecamatan)
+            ->get(route('dokumen.file', $dokumen->uuid))
+            ->assertForbidden();
+    }
+
     public function test_approved_kelurahan_role_can_read_document_by_uuid(): void
     {
         Storage::fake('local');
@@ -351,7 +396,8 @@ class SecurityHardeningTest extends TestCase
         $lurah = User::factory()->create([
             'role' => 'lurah', 'kelurahan_id' => $kelurahan->id, 'is_active' => true,
         ]);
-        $layanan = Layanan::create([
+        $layanan = Layanan::forceCreate([
+            'id' => 99,
             'nama' => 'Layanan Lurah', 'aktif' => true, 'alur_tte' => 'lurah_saja',
         ]);
         $fo = User::factory()->create([
@@ -467,7 +513,8 @@ class SecurityHardeningTest extends TestCase
         $kasiUmum = User::factory()->create(['role' => 'kasi_umum', 'is_active' => true]);
         $sekcam = User::factory()->create(['role' => 'sekcam', 'is_active' => true]);
         $camat = User::factory()->create(['role' => 'camat', 'is_active' => true]);
-        $layanan = Layanan::create([
+        $layanan = Layanan::forceCreate([
+            'id' => 99,
             'nama' => 'Layanan Camat', 'aktif' => true, 'alur_tte' => 'lurah_dan_camat',
         ]);
         $persyaratan = Persyaratan::create([

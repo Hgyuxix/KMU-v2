@@ -287,4 +287,166 @@ class SignerAccountPreviewTest extends TestCase
 
         return [$fo, $permohonan, $kelurahan];
     }
+
+    public function test_admin_can_set_nik_lurah_for_the_first_time(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $kelurahan = Kelurahan::create([
+            'nama' => 'Kelurahan NIK Test',
+            'nama_lurah' => 'Lurah Awal',
+            'nip_lurah' => str_repeat('1', 18),
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.kelurahan.pejabat.update', $kelurahan), [
+                'pejabat' => [
+                    $kelurahan->id => [
+                        'nama_lurah' => 'Lurah Awal',
+                        'nip_lurah' => str_repeat('1', 18),
+                        'nik_lurah' => '3371010101800099',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.kelurahan.pejabat.index'));
+
+        $kelurahan->refresh();
+
+        $this->assertNotNull($kelurahan->nik_lurah);
+        $this->assertNotSame('3371010101800099', $kelurahan->nik_lurah);
+        $this->assertSame(
+            '3371010101800099',
+            app(NikEncryptionService::class)->decrypt($kelurahan->nik_lurah)
+        );
+    }
+
+    public function test_leaving_nik_lurah_blank_does_not_erase_existing_value(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $kelurahan = Kelurahan::create([
+            'nama' => 'Kelurahan NIK Test 2',
+            'nama_lurah' => 'Lurah Awal',
+            'nip_lurah' => str_repeat('2', 18),
+            'nik_lurah' => app(NikEncryptionService::class)->encrypt('3371010101800001'),
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.kelurahan.pejabat.update', $kelurahan), [
+                'pejabat' => [
+                    $kelurahan->id => [
+                        'nama_lurah' => 'Lurah Awal Diperbarui',
+                        'nip_lurah' => str_repeat('2', 18),
+                        'nik_lurah' => '',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('admin.kelurahan.pejabat.index'));
+
+        $kelurahan->refresh();
+
+        $this->assertSame('Lurah Awal Diperbarui', $kelurahan->nama_lurah);
+        $this->assertSame(
+            '3371010101800001',
+            app(NikEncryptionService::class)->decrypt($kelurahan->nik_lurah)
+        );
+    }
+
+    public function test_nik_lurah_must_be_sixteen_digits(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $kelurahan = Kelurahan::create([
+            'nama' => 'Kelurahan NIK Invalid',
+            'nama_lurah' => 'Lurah Awal',
+            'nip_lurah' => str_repeat('3', 18),
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.kelurahan.pejabat.update', $kelurahan), [
+                'pejabat' => [
+                    $kelurahan->id => [
+                        'nama_lurah' => 'Lurah Awal',
+                        'nip_lurah' => str_repeat('3', 18),
+                        'nik_lurah' => '12345',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('pejabat.' . $kelurahan->id . '.nik_lurah');
+
+        $this->assertNull($kelurahan->fresh()->nik_lurah);
+    }
+
+    public function test_admin_can_set_and_update_nik_camat(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.kelurahan.pejabat.update-camat'), [
+                'nama_camat' => 'Camat Awal',
+                'nip_camat' => str_repeat('4', 18),
+                'nik_camat' => '3371010101800088',
+            ])
+            ->assertRedirect(route('admin.kelurahan.pejabat.index'));
+
+        $pejabat = PejabatKecamatan::singleton()->fresh();
+
+        $this->assertNotSame('3371010101800088', $pejabat->nik_camat);
+        $this->assertSame(
+            '3371010101800088',
+            app(NikEncryptionService::class)->decrypt($pejabat->nik_camat)
+        );
+    }
+
+    public function test_leaving_nik_camat_blank_does_not_erase_existing_value(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+
+        PejabatKecamatan::singleton()->update([
+            'nama_camat' => 'Camat Lama',
+            'nip_camat' => str_repeat('5', 18),
+            'nik_camat' => app(NikEncryptionService::class)->encrypt('3371010101800002'),
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.kelurahan.pejabat.update-camat'), [
+                'nama_camat' => 'Camat Lama Diperbarui',
+                'nip_camat' => str_repeat('5', 18),
+                'nik_camat' => '',
+            ])
+            ->assertRedirect(route('admin.kelurahan.pejabat.index'));
+
+        $pejabat = PejabatKecamatan::singleton()->fresh();
+
+        $this->assertSame('Camat Lama Diperbarui', $pejabat->nama_camat);
+        $this->assertSame(
+            '3371010101800002',
+            app(NikEncryptionService::class)->decrypt($pejabat->nik_camat)
+        );
+    }
+
+    public function test_admin_master_data_page_never_prints_raw_nik_value(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'is_active' => true]);
+        $kelurahan = Kelurahan::create([
+            'nama' => 'Kelurahan NIK Display',
+            'nama_lurah' => 'Lurah Tampil',
+            'nip_lurah' => str_repeat('6', 18),
+            'nik_lurah' => app(NikEncryptionService::class)->encrypt('3371010101800003'),
+        ]);
+
+        PejabatKecamatan::singleton()->update([
+            'nama_camat' => 'Camat Tampil',
+            'nip_camat' => str_repeat('7', 18),
+            'nik_camat' => app(NikEncryptionService::class)->encrypt('3371010101800004'),
+        ]);
+
+        $html = $this->actingAs($admin)
+            ->get(route('admin.kelurahan.pejabat.index'))
+            ->assertOk()
+            ->assertSee('Sudah diisi — isi ulang untuk mengganti')
+            ->getContent();
+
+        $this->assertStringNotContainsString('3371010101800003', $html);
+        $this->assertStringNotContainsString('3371010101800004', $html);
+        $this->assertStringNotContainsString($kelurahan->fresh()->nik_lurah, $html);
+    }
+
 }

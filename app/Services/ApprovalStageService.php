@@ -7,6 +7,7 @@ use App\Models\DocumentReview;
 use App\Models\DokumenPersyaratan;
 use App\Models\Permohonan;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +37,7 @@ class ApprovalStageService
         $this->nomorSuratService ??= app(NomorSuratService::class);
     }
 
-    public function pendingFor(User $user)
+    public function pendingFor(User $user, ?string $search = null)
     {
         $stage = self::ROLE_STAGE[$user->role] ?? null;
         abort_unless($stage !== null, 403);
@@ -54,10 +55,13 @@ class ApprovalStageService
             abort(403, 'Akun reviewer kelurahan belum memiliki cakupan kelurahan.');
         }
 
-        return $query->latest()->paginate(15);
+        return $this->applySearch($query, $search)
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
     }
 
-    public function handledBy(User $user)
+    public function handledBy(User $user, ?string $search = null)
     {
         $approverColumn = self::ROLE_APPROVER[$user->role] ?? null;
         abort_unless($approverColumn !== null, 403);
@@ -72,7 +76,75 @@ class ApprovalStageService
             abort(403, 'Akun reviewer kelurahan belum memiliki cakupan kelurahan.');
         }
 
-        return $query->latest()->paginate(15);
+        return $this->applySearch($query, $search)
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+    }
+
+    /** Pengajuan yang boleh dibuka oleh reviewer yang sedang aktif. */
+    public function allFor(User $user, ?string $search = null)
+    {
+        $stage = self::ROLE_STAGE[$user->role] ?? null;
+        $approverColumn = self::ROLE_APPROVER[$user->role] ?? null;
+        abort_unless($stage !== null && $approverColumn !== null, 403);
+
+        $query = Permohonan::query()
+            ->with(array_merge(PermohonanTimeline::eagerLoads(), ['kelurahan']));
+
+        $this->applyReviewerScope($query, $user);
+
+        $query->where(function ($visible) use ($user, $stage, $approverColumn): void {
+            $visible
+                ->where(function ($pending) use ($stage): void {
+                    $pending->where('status', 'diajukan')
+                        ->where('current_stage', $stage);
+                })
+                ->orWhere($approverColumn, $user->id);
+
+            if ($user->role === 'lurah') {
+                $visible->orWhere(function ($monitoring): void {
+                    $monitoring->whereIn('status', ['disetujui', 'selesai'])
+                        ->whereHas('layanan', fn ($layanan) => $layanan->where('alur_tte', 'tanpa_tte'));
+                });
+            }
+        });
+
+        return $this->applySearch($query, $search)
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+    }
+
+    private function applyReviewerScope($query, User $user): void
+    {
+        if ($user->kelurahan_id !== null) {
+            $query->where('kelurahan_id', $user->kelurahan_id);
+
+            return;
+        }
+
+        if (in_array($user->role, ['kasi_pemerintahan', 'lurah'], true)) {
+            abort(403, 'Akun reviewer kelurahan belum memiliki cakupan kelurahan.');
+        }
+    }
+
+    private function applySearch($query, ?string $search)
+    {
+        $search = trim((string) $search);
+
+        if ($search === '') {
+            return $query;
+        }
+
+        $reference = ltrim(ltrim($search, '#'), '0');
+        $reference = $reference === '' ? '0' : $reference;
+
+        return $query->where(function ($matches) use ($search, $reference): void {
+            $matches->where('id', 'like', '%' . $reference . '%')
+                ->orWhere('nama_lengkap', 'like', '%' . $search . '%')
+                ->orWhereHas('layanan', fn ($layanan) => $layanan->where('nama', 'like', '%' . $search . '%'));
+        });
     }
 
     public function canAct(User $user, Permohonan $permohonan): bool
@@ -174,6 +246,41 @@ class ApprovalStageService
                 'kasi_pemerintahan_review'
             );
         });
+    }
+
+    public function canSubmitTtdWarga(
+        User $user,
+        Permohonan $permohonan
+    ): bool {
+        if (
+            $user->role !== 'fo'
+            || $user->kelurahan_id === null
+            || (int) $user->kelurahan_id !== (int) $permohonan->kelurahan_id
+            || $permohonan->status !== 'diajukan'
+            || $permohonan->current_stage !== 'fo_ttd_warga'
+        ) {
+            return false;
+        }
+
+        $permohonan->loadMissing([
+            'layanan.persyaratans',
+            'dokumenPersyaratans',
+        ]);
+
+        if (!$permohonan->layanan->requiresTtdWarga()) {
+            return false;
+        }
+
+        try {
+            $this->assertRequiredDocumentsReady(
+                $permohonan,
+                requireReviewed: false
+            );
+
+            return true;
+        } catch (ValidationException) {
+            return false;
+        }
     }
 
     public function submitTtdWargaToReview(User $user, Permohonan $permohonan): void
@@ -397,13 +504,37 @@ class ApprovalStageService
             && $permohonan->current_stage === 'fo_finalisasi';
     }
 
-    public function markComplete(User $user, Permohonan $permohonan): void
+    public function markComplete(
+        User $user,
+        Permohonan $permohonan,
+        ?Carbon $tanggalRegistrasi = null
+    ): void
     {
         abort_unless($this->canComplete($user, $permohonan), 403);
 
-        DB::transaction(function () use ($user, $permohonan): void {
+        DB::transaction(function () use ($user, $permohonan, $tanggalRegistrasi): void {
             $locked = Permohonan::query()->lockForUpdate()->findOrFail($permohonan->id);
             abort_unless($this->canComplete($user, $locked), 403);
+
+            $requiresRegistrasi = in_array(
+                (int) $locked->layanan_id,
+                [1, 4, 5, 6, 7, 11],
+                true
+            );
+
+            abort_if(
+                $requiresRegistrasi && !$tanggalRegistrasi,
+                422,
+                'Tanggal registrasi wajib diisi untuk layanan ini.'
+            );
+
+            if ($requiresRegistrasi && $tanggalRegistrasi) {
+                app(RegistrasiSuratService::class)->alokasi(
+                    $locked,
+                    $tanggalRegistrasi,
+                    $user->id
+                );
+            }
 
             $locked->update([
                 'status' => 'selesai',

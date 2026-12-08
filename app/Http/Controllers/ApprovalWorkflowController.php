@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Carbon\Carbon;
 
 class ApprovalWorkflowController extends Controller
 {
@@ -27,10 +28,17 @@ class ApprovalWorkflowController extends Controller
     )
     {
         $user = $request->user();
-        $showHandled = $request->query('filter') === 'handled';
-        $permohonans = $showHandled
-            ? $workflow->handledBy($user)
-            : $workflow->pendingFor($user);
+        $filter = $request->query('filter', 'pending');
+        $filter = in_array($filter, ['pending', 'handled', 'all'], true)
+            ? $filter
+            : 'pending';
+        $search = trim((string) $request->query('search', ''));
+
+        $permohonans = match ($filter) {
+            'handled' => $workflow->handledBy($user, $search),
+            'all' => $workflow->allFor($user, $search),
+            default => $workflow->pendingFor($user, $search),
+        };
         $timeline->attachTo($permohonans);
         $monitoring = null;
 
@@ -46,7 +54,12 @@ class ApprovalWorkflowController extends Controller
             $timeline->attachTo($monitoring);
         }
 
-        return view('workflow.index', compact('permohonans', 'monitoring'));
+        return view('workflow.index', compact(
+            'permohonans',
+            'monitoring',
+            'filter',
+            'search'
+        ));
     }
 
     public function show(
@@ -62,6 +75,7 @@ class ApprovalWorkflowController extends Controller
 
         $permohonan->load(array_merge(PermohonanTimeline::eagerLoads(), [
             'kelurahan',
+            'layanan.persyaratans',
             'penerbitanSurats.revocations',
             'dokumenPersyaratans.persyaratan',
             'dokumenPersyaratans.documentReviews.reviewer',
@@ -76,6 +90,44 @@ class ApprovalWorkflowController extends Controller
                     && $disk->exists($document->file_path),
             ])
             ->all();
+
+        $allDocuments = $permohonan->dokumenPersyaratans;
+
+        $supersededDocumentIds = $allDocuments
+            ->pluck('menggantikan_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $activeWorkflowDocuments = $allDocuments
+            ->reject(
+                fn ($document) => in_array(
+                    (int) $document->id,
+                    $supersededDocumentIds,
+                    true
+                )
+            )
+            ->values();
+
+        $ttdWargaRequirementIds = $permohonan->layanan
+            ->ttdWargaPersyaratans()
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $ttdWargaDocuments = $activeWorkflowDocuments
+            ->filter(
+                fn ($document) =>
+                    $document->jenis === 'ttd_warga'
+                    && in_array(
+                        (int) $document->persyaratan_id,
+                        $ttdWargaRequirementIds,
+                        true
+                    )
+            )
+            ->values();
+
+        $requiresTtdWarga = $permohonan->layanan->requiresTtdWarga();
 
         $canAct = $workflow->canAct($request->user(), $permohonan);
         $pencabutanMenunggu = $permohonan->penerbitanSurats
@@ -154,7 +206,9 @@ class ApprovalWorkflowController extends Controller
             'documentFilesAvailable',
             'nikPlain',
             'suratFields',
-            'verificationSummary'
+            'verificationSummary',
+            'ttdWargaDocuments',
+            'requiresTtdWarga',
         ));
     }
 
@@ -197,7 +251,28 @@ class ApprovalWorkflowController extends Controller
         Permohonan $permohonan,
         ApprovalStageService $workflow
     ) {
-        $workflow->markComplete($request->user(), $permohonan);
+        abort_unless($workflow->canComplete($request->user(), $permohonan), 403);
+
+        $requiresRegistrasi = in_array(
+            (int) $permohonan->layanan_id,
+            [1, 4, 5, 6, 7, 11],
+            true
+        );
+        $data = $request->validate([
+            'tanggal_registrasi' => $requiresRegistrasi
+                ? ['required', 'date']
+                : ['nullable', 'date'],
+        ]);
+        $tanggalRegistrasi = array_key_exists('tanggal_registrasi', $data)
+            && $data['tanggal_registrasi'] !== null
+            ? Carbon::parse($data['tanggal_registrasi'])
+            : null;
+
+        $workflow->markComplete(
+            $request->user(),
+            $permohonan,
+            $tanggalRegistrasi
+        );
 
         return redirect()
             ->route('kelurahan.index')

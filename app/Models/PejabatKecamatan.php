@@ -11,6 +11,7 @@ class PejabatKecamatan extends Model
     protected $fillable = [
         'nama_camat',
         'nip_camat',
+        'nik_camat',
     ];
 
     public static function singleton(): self

@@ -208,7 +208,7 @@ class ProvisioningCommandsTest extends TestCase
             ->sole();
 
         $response->assertRedirect(
-            route('kelurahan.pengajuan.ttd-warga', $permohonan)
+            route('kelurahan.pengajuan.detail', $permohonan)
         );
 
         $this->assertSame(
@@ -216,7 +216,7 @@ class ProvisioningCommandsTest extends TestCase
             $permohonan->fresh()->current_stage
         );
 
-        // FO mengunggah hasil tanda tangan warga.
+        // Upload hanya menyimpan hasil tanda tangan warga.
         $this->actingAs($fo)
             ->post(route('kelurahan.pengajuan.ttd-warga.upload', $permohonan), [
                 'ttd_warga' => [
@@ -226,12 +226,9 @@ class ProvisioningCommandsTest extends TestCase
                     ),
                 ],
             ])
-            ->assertRedirect(
-                route('kelurahan.pengajuan.ttd-warga', $permohonan)
-            )
+            ->assertRedirect(route('kelurahan.pengajuan.detail', $permohonan))
             ->assertSessionHasNoErrors();
 
-        // Upload tidak otomatis memajukan tahap.
         $this->assertSame(
             'fo_ttd_warga',
             $permohonan->fresh()->current_stage
@@ -242,21 +239,22 @@ class ProvisioningCommandsTest extends TestCase
             ->where('persyaratan_id', $signatureRequirement->id)
             ->sole();
 
-        // Upload belum boleh membuat review.
         $this->assertDatabaseMissing('document_reviews', [
             'dokumen_persyaratan_id' => $signatureDocument->id,
         ]);
 
-        // FO secara eksplisit mengirim pengajuan ke Kasi.
+        // FO secara eksplisit mengirim pengajuan ke tahap review Kasi.
         $this->actingAs($fo)
             ->patch(route('workflow.submit', $permohonan))
-            ->assertRedirect(route('kelurahan.index'));
+            ->assertRedirect(route('kelurahan.index'))
+            ->assertSessionHasNoErrors();
 
         $this->assertSame(
             'kasi_pemerintahan_review',
             $permohonan->fresh()->current_stage
         );
 
+        // Review dokumen TTD dibuat saat submit berhasil.
         $this->assertDatabaseHas('document_reviews', [
             'dokumen_persyaratan_id' => $signatureDocument->id,
             'stage' => 'kasi_pemerintahan_review',

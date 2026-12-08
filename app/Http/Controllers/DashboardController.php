@@ -108,6 +108,9 @@ class DashboardController extends Controller
         $timeline->attachTo([$permohonan]);
 
         $documents = $permohonan->dokumenPersyaratans;
+        // Dashboard Kecamatan is metadata-only: availability may be shown,
+        // but the monitoring role never receives a URL for private bytes.
+        $canViewDocumentFiles = false;
         $disk = Storage::disk('local');
         $documentFilesAvailable = $documents
             ->mapWithKeys(fn ($document) => [
@@ -139,7 +142,8 @@ class DashboardController extends Controller
             'permohonan',
             'dokumenAktif',
             'digantikanIds',
-            'documentFilesAvailable'
+            'documentFilesAvailable',
+            'canViewDocumentFiles'
         ));
     }
 }
