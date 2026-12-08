@@ -22,7 +22,7 @@ class SqlPatchesTest extends TestCase
         ));
 
         $this->assertCount(1, $templates);
-        $expectedText = $templates[0]['isi_template'];
+        $expectedText = $this->legacyTemplateText($templates[0]['isi_template']);
         $oldText = $this->extractOldTemplateText($patch);
 
         $insert = $database->prepare(
@@ -48,6 +48,77 @@ class SqlPatchesTest extends TestCase
 
         $database->exec($patch);
         $this->assertSame($differentText, $this->templateText($database));
+    }
+
+    public function test_registration_patch_updates_six_templates_and_is_idempotent_after_service_seven_patch(): void
+    {
+        $database = $this->createSqliteDatabase();
+        $templates = $this->targetTemplates();
+        $this->insertTemplates($database, $templates);
+
+        $database->exec(file_get_contents(base_path('database/patches/2026-11-template-layanan7.sql')));
+        $beforePatch = (int) $database->query('SELECT total_changes()')->fetchColumn();
+        $patch = file_get_contents(base_path('database/patches/2026-12-patch-nomor-registrasi.sql'));
+        $database->exec($patch);
+
+        $this->assertSame(
+            6,
+            (int) $database->query('SELECT total_changes()')->fetchColumn() - $beforePatch
+        );
+
+        foreach ($templates as $template) {
+            $expectedText = str_replace(
+                'Tanggal : {{ tanggal }}',
+                "Tanggal : {{ tanggal }}\nNo. Registrasi Kelurahan : {{ nomor_registrasi_kelurahan }}\nTanggal Registrasi : {{ tanggal_registrasi_kelurahan }}",
+                $this->legacyTemplateText($template['isi_template']),
+                $replacementCount
+            );
+            $this->assertSame(1, $replacementCount);
+
+            $statement = $database->prepare(
+                'SELECT isi_template FROM template_surats WHERE layanan_id = :layanan_id'
+            );
+            $statement->execute(['layanan_id' => $template['layanan_id']]);
+            $this->assertSame($expectedText, $statement->fetchColumn());
+        }
+
+        $beforeSecondPatch = (int) $database->query('SELECT total_changes()')->fetchColumn();
+        $database->exec($patch);
+        $this->assertSame(
+            0,
+            (int) $database->query('SELECT total_changes()')->fetchColumn() - $beforeSecondPatch
+        );
+    }
+
+    public function test_registration_patch_leaves_modified_template_text_unchanged(): void
+    {
+        $database = $this->createSqliteDatabase();
+        $templates = $this->targetTemplates();
+        $this->insertTemplates($database, $templates);
+        $database->exec(file_get_contents(base_path('database/patches/2026-11-template-layanan7.sql')));
+
+        $modifiedText = str_replace(
+            'Nomor : {{ nomor_surat }}',
+            'Nomor Surat : {{ nomor_surat }}',
+            $this->legacyTemplateText($templates[5]['isi_template'])
+        );
+        $update = $database->prepare(
+            'UPDATE template_surats SET isi_template = :isi_template WHERE layanan_id = 11'
+        );
+        $update->execute(['isi_template' => $modifiedText]);
+
+        $beforePatch = (int) $database->query('SELECT total_changes()')->fetchColumn();
+        $database->exec(file_get_contents(base_path('database/patches/2026-12-patch-nomor-registrasi.sql')));
+
+        $this->assertSame(
+            5,
+            (int) $database->query('SELECT total_changes()')->fetchColumn() - $beforePatch
+        );
+        $statement = $database->prepare(
+            'SELECT isi_template FROM template_surats WHERE layanan_id = 11'
+        );
+        $statement->execute();
+        $this->assertSame($modifiedText, $statement->fetchColumn());
     }
 
     public function test_slot_patch_is_idempotent_and_enables_signature_for_requirement_113(): void
@@ -87,6 +158,7 @@ class SqlPatchesTest extends TestCase
         foreach ([
             '2026-11-template-layanan7.sql',
             '2026-11-slot-ttd.sql',
+            '2026-12-patch-nomor-registrasi.sql',
         ] as $filename) {
             $contents = file_get_contents(base_path('database/patches/' . $filename));
 
@@ -125,6 +197,50 @@ class SqlPatchesTest extends TestCase
         );
 
         return $database;
+    }
+
+    private function targetTemplates(): array
+    {
+        $reference = json_decode(
+            file_get_contents(base_path('database/reference/template_surats.json')),
+            true,
+            flags: JSON_THROW_ON_ERROR
+        );
+
+        return array_values(array_filter(
+            $reference,
+            static fn (array $template): bool => in_array(
+                $template['layanan_id'],
+                [1, 4, 5, 6, 7, 11],
+                true
+            )
+        ));
+    }
+
+    private function insertTemplates(PDO $database, array $templates): void
+    {
+        $insert = $database->prepare(
+            'INSERT INTO template_surats (id, layanan_id, judul, isi_template)
+             VALUES (:id, :layanan_id, :judul, :isi_template)'
+        );
+
+        foreach ($templates as $template) {
+            $insert->execute([
+                'id' => $template['id'],
+                'layanan_id' => $template['layanan_id'],
+                'judul' => $template['judul'],
+                'isi_template' => $this->legacyTemplateText($template['isi_template']),
+            ]);
+        }
+    }
+
+    private function legacyTemplateText(string $template): string
+    {
+        return str_replace(
+            "\nNo. Registrasi Kelurahan : {{ nomor_registrasi_kelurahan }}\nTanggal Registrasi : {{ tanggal_registrasi_kelurahan }}",
+            '',
+            $template
+        );
     }
 
     private function extractOldTemplateText(string $patch): string

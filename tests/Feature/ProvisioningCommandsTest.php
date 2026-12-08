@@ -92,6 +92,18 @@ class ProvisioningCommandsTest extends TestCase
         }
     }
 
+    public function test_real_reference_import_populates_registration_codes_for_all_kelurahans(): void
+    {
+        $this->artisan('kmu:muat-data-referensi')
+            ->expectsOutputToContain('kelurahans: 5 baris')
+            ->assertExitCode(0);
+
+        $this->assertSame(
+            ['KRU', 'KRS', 'WTS', 'PTR', 'KDG'],
+            Kelurahan::query()->orderBy('id')->pluck('kode_registrasi')->all()
+        );
+    }
+
     public function test_real_reference_import_provisions_exact_signature_gates_and_routes_service_two_through_them(): void
     {
         Storage::fake('local');

@@ -178,7 +178,7 @@ Urutan berikut ditujukan untuk membuat instalasi produksi dari database kosong. 
    ```sh
    php artisan kmu:muat-data-referensi
    ```
-   Command membaca empat file JSON di `database/reference/` dan hanya mengisi `kelurahans`, `layanans`, `persyaratans`, serta `template_surats`. Jangan jalankan jika salah satu tabel sudah berisi data.
+   Command membaca empat file JSON di `database/reference/` dan hanya mengisi `kelurahans`, `layanans`, `persyaratans`, serta `template_surats`. File reference kelurahan memuat kode registrasi KRU, KRS, WTS, PTR, dan KDG. Jangan jalankan jika salah satu tabel sudah berisi data.
 4. Jalankan command pembuatan akun admin secara interaktif:
    ```sh
    php artisan kmu:buat-admin
@@ -196,24 +196,24 @@ Urutan berikut ditujukan untuk membuat instalasi produksi dari database kosong. 
 
 ### Slot scan tanda tangan warga
 
-Database yang sudah berjalan (bukan instalasi baru) memerlukan dua patch SQL setelah ditinjau dan dicadangkan:
+Database yang sudah berjalan (bukan instalasi baru) memerlukan patch SQL berikut setelah ditinjau dan dicadangkan:
 
 - [Patch slot TTD](../database/patches/2026-11-slot-ttd.sql) menambahkan slot untuk layanan 2, 10, dan 14 jika kombinasi layanan/nama belum ada, serta mengaktifkan `butuh_ttd_warga` untuk persyaratan ID 113 pada layanan 7. Flag `butuh_ttd_warga` aktif pada instalasi baru; database lama perlu patch ini.
 - [Patch template layanan 7](../database/patches/2026-11-template-layanan7.sql) memindahkan blok registrasi Kelurahan ke atas tanda tangan pemohon, hanya jika isi template masih persis dengan teks lama.
-- **Patch nomor registrasi 2026-12** (`database/patches/2026-12-patch-nomor-registrasi.sql`) belum ditemukan di repo dan bukan patch yang dapat dijalankan. Jika disediakan serta disetujui, urutannya sesudah patch template layanan 7; hasil yang diharapkan dan query sebelum/sesudah ada di bagian [Status Fitur Nomor Registrasi Buku Kelurahan](#status-fitur-nomor-registrasi-buku-kelurahan-pemeriksaan-repo-8-desember-2026).
+- [Patch nomor registrasi 2026-12](../database/patches/2026-12-patch-nomor-registrasi.sql) menambahkan dua baris registrasi sesudah `Tanggal :` pada template lama yang masih cocok teks lama. Untuk data lama, jalankan setelah patch template layanan 7; verifikasi sebelum/sesudah dan hasil simulasi dicatat di bagian [Status Fitur Nomor Registrasi Buku Kelurahan](#status-fitur-nomor-registrasi-buku-kelurahan-pemeriksaan-repo-8-desember-2026).
 
 Jika isi template di database sudah berbeda dari teks lama, patch template mengubah 0 baris tanpa error; periksa isinya dengan:
 ```sql
 SELECT isi_template FROM template_surats WHERE layanan_id = 7;
 ```
 
-Kedua patch hanya untuk database yang sudah berjalan; instalasi baru **tidak** perlu menjalankannya karena konfigurasi persyaratan tersedia di `database/reference/persyaratans.json` dan urutan template baru tersedia di `database/reference/template_surats.json`.
+Ketiga patch di atas hanya untuk database yang sudah berjalan. Instalasi baru mendapat konfigurasi persyaratan dan template dari file reference; dua baris nomor/tanggal registrasi sudah ada pada keenam template target di `database/reference/template_surats.json`.
 
 ### Migration dan kode registrasi buku kelurahan
 
 Untuk database yang sudah berisi data, empat migration berikut wajib diterapkan melalui prosedur migration yang disetujui: [2026_12_03_000000_sync_citizen_signature_requirements.php](../database/migrations/2026_12_03_000000_sync_citizen_signature_requirements.php#L1), [2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php](../database/migrations/2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php#L1), [2026_12_03_120001_create_registrasi_buku_counters_table.php](../database/migrations/2026_12_03_120001_create_registrasi_buku_counters_table.php#L1), dan [2026_12_03_120002_create_registrasi_surats_table.php](../database/migrations/2026_12_03_120002_create_registrasi_surats_table.php#L1). Catatan audit yang disebut di atas melaporkan migration ini sudah dijalankan pada database pengembangan saja; tidak ada pemeriksaan database produksi pada pembaruan dokumen ini.
 
-`database/reference/kelurahans.json` tidak memiliki `kode_registrasi` (hasil `rg '"kode_registrasi"' database/reference/kelurahans.json`: **No matches found**); command `kmu:muat-data-referensi` memasukkan baris JSON apa adanya ke tabel ([MuatDataReferensi.php:48](../app/Console/Commands/MuatDataReferensi.php#L48)). Pada database lama yang sudah berisi lima Kelurahan, migration `add_kode_registrasi_to_kelurahans_table` menambahkan kolom dan mengisi kode berdasarkan nama yang sudah ada ([migration:13](../database/migrations/2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php#L13), [migration:17](../database/migrations/2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php#L17)). Untuk instalasi kosong, urutan provisioning di atas menjalankan migration sebelum import JSON; karena JSON tidak memuat kode, migration tidak memiliki baris untuk di-backfill dan importer tidak mengisinya. `KelurahanSeeder` memiliki kelima kode, tetapi alur provisioning yang didokumentasikan memakai importer JSON dan melarang seeder produksi ([KelurahanSeeder.php:16](../database/seeders/KelurahanSeeder.php#L16), [larangan operasional](#larangan-operasional)). Tidak ditemukan patch atau command khusus untuk mengisi kode setelah import. Karena `RegistrasiSuratService` menolak alokasi jika kode kosong ([RegistrasiSuratService.php:82](../app/Services/RegistrasiSuratService.php#L82)), cara pengisian kode untuk instalasi baru atau baris yang tetap kosong **BELUM TERVERIFIKASI** dan perlu diputuskan pengelola sebelum fitur dipakai.
+`database/reference/kelurahans.json` memuat kode `KRU`, `KRS`, `WTS`, `PTR`, dan `KDG`, sama dengan [KelurahanSeeder.php](../database/seeders/KelurahanSeeder.php#L16). Karena `kmu:muat-data-referensi` memasukkan baris JSON apa adanya ([MuatDataReferensi.php:48](../app/Console/Commands/MuatDataReferensi.php#L48)), instalasi baru mendapat kode tersebut saat import reference. Pada database lama yang sudah berisi lima Kelurahan, migration `add_kode_registrasi_to_kelurahans_table` menambahkan kolom dan mengisi kode berdasarkan nama yang sudah ada ([migration:13](../database/migrations/2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php#L13), [migration:17](../database/migrations/2026_12_03_120000_add_kode_registrasi_to_kelurahans_table.php#L17)). Jika kode tetap kosong, finalisasi untuk layanan target gagal dengan pesan validasi; lihat [perilaku alokasi](#perilaku-finalisasi-jika-kode-registrasi-kosong).
 
 ---
 
@@ -259,32 +259,29 @@ Celah operasional: apabila permohonan yang telah memperoleh nomor surat kemudian
 
 ### Template, patch, dan keputusan bisnis
 
-Enam template target adalah layanan 1, 4, 5, 6, 7, dan 11. Seeder masih memiliki baris `Nomor : {{ nomor_surat }}` untuk layanan target (contoh: [TemplateSuratSeeder.php:52](../database/seeders/TemplateSuratSeeder.php#L52), [TemplateSuratSeeder.php:145](../database/seeders/TemplateSuratSeeder.php#L145), [TemplateSuratSeeder.php:179](../database/seeders/TemplateSuratSeeder.php#L179), [TemplateSuratSeeder.php:213](../database/seeders/TemplateSuratSeeder.php#L213), [TemplateSuratSeeder.php:255](../database/seeders/TemplateSuratSeeder.php#L255), [TemplateSuratSeeder.php:336](../database/seeders/TemplateSuratSeeder.php#L336)). Format `470/{urutan}/KMU/{tahun}` adalah nomor surat internal ([NomorSuratService.php:80](../app/Services/NomorSuratService.php#L80)).
+Keputusan pemilik: dua baris registrasi ditambahkan tepat di bawah `Tanggal : {{ tanggal }}`, tanpa mengganti `{{ nomor_surat }}`. Enam template target adalah layanan 1, 4, 5, 6, 7, dan 11. Seeder dan reference JSON kini berisi teks yang sama dengan patch untuk layanan tersebut. Format `470/{urutan}/KMU/{tahun}` tetap nomor surat internal ([NomorSuratService.php:80](../app/Services/NomorSuratService.php#L80)); nomor registrasi buku adalah baris terpisah.
 
-Pemeriksaan SQLite `:memory:` memuat enam template dari `database/reference/template_surats.json`, lalu menjalankan patch [2026-11-template-layanan7.sql](../database/patches/2026-11-template-layanan7.sql). Patch 2026-11 memperbarui **0 baris** pada data reference saat ini; blok layanan 7 sudah berada sebelum blok tanda tangan, tetapi isi tersebut tidak lagi cocok dengan pola `WHERE isi_template = ...` pada patch lama ([patch:35](../database/patches/2026-11-template-layanan7.sql#L35)). Pemeriksaan bytes menemukan file JSON, seeder, dan patch 2026-11 semuanya LF (CRLF=0); nilai template hasil decode JSON juga LF, bukan CRLF. Patch 2026-11 menggunakan pencocokan persis, bukan `LIKE`/`REPLACE`, sehingga hasil 0 baris pada simulasi bukan akibat beda LF/CRLF. Apakah hasil patch 2026-11 cocok dengan pola yang dimaksud patch 2026-12 **BELUM TERVERIFIKASI**, karena patch 2026-12 tidak tersedia.
+Pemeriksaan SQLite `:memory:` pada snapshot reference sebelum pembaruan ini memuat enam template dari `database/reference/template_surats.json`, menjalankan patch [2026-11-template-layanan7.sql](../database/patches/2026-11-template-layanan7.sql), lalu [patch nomor registrasi 2026-12](../database/patches/2026-12-patch-nomor-registrasi.sql). Patch 2026-11 mengubah 0 baris karena teks layanan 7 reference sudah tidak persis sama dengan teks lama pada patch tersebut; susunan layanan 7 tetap cocok dengan pola layanan 7 yang dicari patch 2026-12. Patch 2026-12 mengubah 6 baris: masing-masing satu untuk layanan 1, 4, 5, 6, 7, dan 11. Seluruh file yang diperiksa memakai LF (CRLF=0), dan tidak ada ketidakcocokan baris layanan 7.
 
 ```text
 Simulasi SQLite :memory: (input: database/reference/template_surats.json)
 target_rows_before=6
-keenam target: nomor_registrasi_kelurahan=False
-keenam target: tanggal_registrasi_kelurahan=False
 patch_2026_11_rows_updated=0
 service7_registration_block_before_signature=True
-service7_matches_old_patch_where_pattern=0
-patch_2026_12_exists=False
-json/seeder/patch 2026-11: CRLF=0
-decoded_template1_lf=True; decoded_template1_crlf=False
+service7_matches_patch12_pattern_after_patch11=True
+patch_2026_12_rows_updated=6
+per_service_changed={1:1, 4:1, 5:1, 6:1, 7:1, 11:1}
+all_six_have_both_registration_lines=True
+patch_2026_12_CR_count=0
 ```
 
-Placeholder `nomor_registrasi_kelurahan` dan `tanggal_registrasi_kelurahan` disiapkan oleh generator umum untuk template yang diproses ([SuratGenerator.php:23](../app/Services/SuratGenerator.php#L23), [SuratGenerator.php:28](../app/Services/SuratGenerator.php#L28), [SuratGenerator.php:133](../app/Services/SuratGenerator.php#L133)). Jika record registrasi belum ada, kedua nilainya menjadi string kosong ([SuratGenerator.php:112](../app/Services/SuratGenerator.php#L112)). Akan tetapi, kedua placeholder belum ada pada keenam template dalam reference JSON; hasil pemeriksaan di atas menunjukkan belum ada nomor registrasi yang akan tampil di surat.
+Placeholder `nomor_registrasi_kelurahan` dan `tanggal_registrasi_kelurahan` disiapkan oleh generator umum ([SuratGenerator.php:23](../app/Services/SuratGenerator.php#L23), [SuratGenerator.php:28](../app/Services/SuratGenerator.php#L28), [SuratGenerator.php:133](../app/Services/SuratGenerator.php#L133)). Jika record registrasi belum ada, kedua nilainya menjadi string kosong ([SuratGenerator.php:112](../app/Services/SuratGenerator.php#L112)). Reference dan seeder sekarang menempatkan kedua placeholder itu pada keenam template target.
 
-**Keputusan bisnis: BELUM TERVERIFIKASI.** Tidak ditemukan file `database/patches/2026-12-patch-nomor-registrasi.sql` pada repo (`glob database/patches/*.sql` hanya menemukan dua patch 2026-11). Karena itu belum ada bukti repo yang menentukan apakah nomor registrasi menjadi baris terpisah atau mengganti `{{ nomor_surat }}`. Jangan mengarang atau menjalankan patch yang belum tersedia.
-
-Urutan patch untuk template, apabila patch baru sudah disediakan dan ditinjau:
+Urutan patch untuk database lama:
 
 1. Tinjau/jalankan [patch 2026-11 layanan 7](../database/patches/2026-11-template-layanan7.sql).
-2. `database/patches/2026-12-patch-nomor-registrasi.sql` — **BELUM TERVERIFIKASI; file belum ditemukan**, jadi belum dapat dijalankan atau disimulasikan.
-3. Sebelum dan sesudah patch yang disetujui, jalankan query baca-saja berikut pada database target. Sebelum perubahan, hasil reference saat ini adalah 0 baris; sesudah patch yang benar, harapannya **6 baris** (layanan 1, 4, 5, 6, 7, 11). Query tidak dijalankan pada database aplikasi dalam pemeriksaan ini.
+2. Jalankan [patch nomor registrasi 2026-12](../database/patches/2026-12-patch-nomor-registrasi.sql).
+3. Sebelum dan sesudah patch, jalankan query baca-saja berikut pada database target. Sebelum patch, harapan **0 baris**; sesudah patch, harapan **6 baris** (layanan 1, 4, 5, 6, 7, 11). Simulasi pada SQLite `:memory:` menghasilkan enam baris; database aplikasi tidak disentuh.
 
 ```sql
 SELECT layanan_id
@@ -294,6 +291,16 @@ WHERE layanan_id IN (1, 4, 5, 6, 7, 11)
   AND isi_template LIKE '%{{ tanggal_registrasi_kelurahan }}%'
 ORDER BY layanan_id;
 ```
+
+### Glosarium kode audit
+
+- **R11** — label tindak lanjut audit layanan/template pada konfigurasi/form, seeder, reference template, dan guard layanan 10 ([ringkasan audit](#ringkasan-gap-penerimaan-dan-audit)).
+- **R14** — alur pembuatan akun pejabat penandatangan Lurah/Camat sebagai prasyarat cetak final ([langkah provisioning](#provisioning-instalasi-baru)).
+- **R15** — format penomoran surat internal `470/{urutan}/KMU/{tahun}` ([format nomor surat](#status-dan-batasan-yang-perlu-diketahui)).
+
+### Perilaku finalisasi jika kode registrasi kosong
+
+`ApprovalStageService::markComplete()` memeriksa tanggal registrasi wajib untuk layanan target, lalu memanggil `RegistrasiSuratService::alokasi()` dalam transaksi sebelum mengubah status permohonan menjadi `selesai` ([ApprovalStageService.php:507](../app/Services/ApprovalStageService.php#L507), [ApprovalStageService.php:525](../app/Services/ApprovalStageService.php#L525), [ApprovalStageService.php:531](../app/Services/ApprovalStageService.php#L531)). Jika `kode_registrasi` kosong, service melempar `ValidationException` dengan pesan “Kode registrasi kelurahan belum diatur. Hubungi administrator.” ([RegistrasiSuratService.php:82](../app/Services/RegistrasiSuratService.php#L82)). Karena exception terjadi sebelum update status dan berada dalam transaksi, finalisasi gagal dan perubahan transaksi dibatalkan.
 
 ### Field layanan dan preview dummy
 
@@ -306,8 +313,8 @@ ORDER BY layanan_id;
 Sebelum test, `phpunit.xml` menunjukkan `DB_CONNECTION=sqlite` dan `DB_DATABASE=:memory:` ([phpunit.xml:28](../phpunit.xml#L28), [phpunit.xml:29](../phpunit.xml#L29)). Run `php artisan test` pada pemeriksaan 8 Desember 2026 menghasilkan:
 
 ```text
-Tests:    273 passed (3070 assertions)
-Duration: 41.59s
+Tests:    276 passed (3090 assertions)
+Duration: 29.40s
 ```
 
 Tidak ada migration, seeder, atau query ke database dev/produksi yang dijalankan untuk pemeriksaan ini.
@@ -394,8 +401,6 @@ Hal berikut tidak dapat ditentukan dari repo:
 
 - Domain/hostname publik dan terminasi HTTPS, sertifikat, serta konfigurasi reverse proxy.
 - Database produksi, lokasi persisten yang dipilih, kredensial, jaringan, dan siapa yang mengelola migration saat perubahan skema disetujui; status migration produksi **BELUM TERVERIFIKASI**.
-- Cara mengisi `kode_registrasi` pada instalasi baru atau baris yang masih kosong; importer reference saat ini tidak mengisi kolom tersebut.
-- Keputusan bisnis posisi nomor registrasi di template surat serta keberadaan/isi patch 2026-12.
 - Kesetaraan fungsi `previewsurataktif.php` dengan test render dummy; file lama tidak ada di repo untuk dibandingkan.
 - Sistem backup, enkripsi, lokasi salinan, retensi, jadwal, pemilik, serta frekuensi uji restore.
 - Monitoring, alerting, pengumpulan log, kebijakan retensi, dan penanggung jawab respons insiden.

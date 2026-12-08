@@ -51,6 +51,8 @@ class TemplateSuratSeeder extends Seeder
 
                 Nomor : {{ nomor_surat }}
                 Tanggal : {{ tanggal }}
+                No. Registrasi Kelurahan : {{ nomor_registrasi_kelurahan }}
+                Tanggal Registrasi : {{ tanggal_registrasi_kelurahan }}
 
                 Magelang, {{ tanggal }}
 
@@ -144,6 +146,8 @@ class TemplateSuratSeeder extends Seeder
 
                 Nomor : {{ nomor_surat }}
                 Tanggal : {{ tanggal }}
+                No. Registrasi Kelurahan : {{ nomor_registrasi_kelurahan }}
+                Tanggal Registrasi : {{ tanggal_registrasi_kelurahan }}
 
                 Magelang, {{ tanggal }}
 
@@ -178,6 +182,8 @@ class TemplateSuratSeeder extends Seeder
 
                 Nomor : {{ nomor_surat }}
                 Tanggal : {{ tanggal }}
+                No. Registrasi Kelurahan : {{ nomor_registrasi_kelurahan }}
+                Tanggal Registrasi : {{ tanggal_registrasi_kelurahan }}
 
                 Magelang, {{ tanggal }}
 
@@ -212,6 +218,8 @@ class TemplateSuratSeeder extends Seeder
 
                 Nomor : {{ nomor_surat }}
                 Tanggal : {{ tanggal }}
+                No. Registrasi Kelurahan : {{ nomor_registrasi_kelurahan }}
+                Tanggal Registrasi : {{ tanggal_registrasi_kelurahan }}
 
                 Magelang, {{ tanggal }}
 
@@ -254,6 +262,8 @@ class TemplateSuratSeeder extends Seeder
                 Tercatat di registrasi Kelurahan
                 Nomor : {{ nomor_surat }}
                 Tanggal : {{ tanggal }}
+                No. Registrasi Kelurahan : {{ nomor_registrasi_kelurahan }}
+                Tanggal Registrasi : {{ tanggal_registrasi_kelurahan }}
 
                 [[DECLARANT_SIGNATURE_BEGIN]]
                 Yang Membuat Pernyataan
@@ -335,6 +345,8 @@ class TemplateSuratSeeder extends Seeder
 
                 Nomor : {{ nomor_surat }}
                 Tanggal : {{ tanggal }}
+                No. Registrasi Kelurahan : {{ nomor_registrasi_kelurahan }}
+                Tanggal Registrasi : {{ tanggal_registrasi_kelurahan }}
 
                 Magelang, {{ tanggal }}
 
