@@ -41,28 +41,24 @@
             <form class="service-application-form" action="{{ route('permohonan.store', $layanan) }}" method="POST" enctype="multipart/form-data">
                 @csrf
 
+                @php
+                    $ocrKtpAutoTarget = $ocrKtpAutoTarget ?? $ocrKtpPersyaratans->sortBy('id')->first();
+                    $ocrKtpInstruction = match ((int) $layanan->id) {
+                        7 => 'Gunakan KTP orang tua/wali yang menjadi pemohon. Foto ini otomatis tersimpan sebagai dokumen KTP.',
+                        14 => 'Gunakan KTP ahli waris pertama. Foto ini otomatis menjadi KTP ahli waris pertama; unggah KTP ahli waris berikutnya di bagian dokumen.',
+                        default => $ocrKtpAutoTarget
+                            ? 'Gunakan ' . $ocrKtpAutoTarget->nama . '. Foto ini otomatis tersimpan pada kartu upload KTP tersebut saat pengajuan dikirim.'
+                            : 'Tidak ada persyaratan KTP yang dapat diisi otomatis untuk layanan ini.',
+                    };
+                @endphp
                 <input type="hidden" name="ocr_ktp_token" id="ocr-ktp-token">
-                @if($ocrKtpPersyaratans->count() === 1)
+                @if($ocrKtpAutoTarget)
                     <input
                         type="hidden"
                         name="ocr_ktp_persyaratan_id"
                         id="ocr-ktp-target"
-                        value="{{ $ocrKtpPersyaratans->first()->id }}"
+                        value="{{ $ocrKtpAutoTarget->id }}"
                     >
-                @elseif($ocrKtpPersyaratans->isNotEmpty())
-                    <div class="form-group" style="margin-bottom:8px">
-                        <label for="ocr-ktp-target">Simpan foto OCR sebagai persyaratan KTP</label>
-                        <select name="ocr_ktp_persyaratan_id" id="ocr-ktp-target">
-                            <option value="">Pilih persyaratan setelah OCR (opsional)</option>
-                            @foreach($ocrKtpPersyaratans as $ocrKtpPersyaratan)
-                                <option
-                                    value="{{ $ocrKtpPersyaratan->id }}"
-                                    @selected((string) old('ocr_ktp_persyaratan_id') === (string) $ocrKtpPersyaratan->id)
-                                >{{ $ocrKtpPersyaratan->nama }}</option>
-                            @endforeach
-                        </select>
-                        <div class="hint">Foto OCR hanya akan dikaitkan ke persyaratan yang dipilih.</div>
-                    </div>
                 @else
                     <input type="hidden" name="ocr_ktp_persyaratan_id" id="ocr-ktp-target" value="">
                 @endif
@@ -109,11 +105,12 @@
                         @endif
                     </p>
 
-                    <div class="ocr-box" style="background:var(--bg-surface-subtle);border:1px dashed var(--border-strong);border-radius:var(--radius-icon);padding:14px 16px;margin-bottom:16px">
+                    <div class="ocr-box" style="background:var(--bg-surface-subtle);border:1px dashed var(--border-strong);border-radius:var(--radius-tile);padding:14px 16px;margin-bottom:16px">
                         <label style="font-weight:700;font-size:13px">📷 Isi Otomatis dari Foto KTP (opsional)</label>
-                        <p style="font-size:12px;color:var(--text-secondary);margin:4px 0 10px">Upload foto KTP warga, sistem coba baca otomatis. <strong>Tetap cek ulang</strong> hasilnya sebelum submit, terutama NIK.</p>
+                        <p style="font-size:12px;color:var(--text-secondary);margin:4px 0 6px">Upload foto KTP warga, sistem coba baca otomatis. <strong>Tetap cek ulang</strong> hasilnya sebelum submit, terutama NIK.</p>
+                        <p class="hint" style="margin:0 0 10px" id="ocr-ktp-instruction">{{ $ocrKtpInstruction }}</p>
                         <input type="file" id="ocr-ktp-input" accept="image/jpeg,image/png">
-                        <span id="ocr-status" style="font-size:12px;margin-left:8px;color:var(--text-accent)"></span>
+                        <span id="ocr-status" style="font-size:12px;margin-left:8px;color:var(--status-info-text)"></span>
                     </div>
 
                     <div class="grid-2">
@@ -436,6 +433,7 @@
                             accept="{{ $acceptAttr }}"
                             @if($allowsMultipleFiles) multiple @endif
                             data-max-size="{{ $persyaratan->maks_size }}"
+                            @if($ocrKtpAutoTarget && (int) $ocrKtpAutoTarget->id === (int) $persyaratan->id) data-ocr-target @endif
                             @if($isServiceFourteenHeirKtp) data-service-fourteen-ktp data-requirement-id="{{ $persyaratan->id }}" @endif
                             @if($persyaratan->wajib) required @endif
                         >
@@ -642,6 +640,37 @@
 
                 var ocrInput = document.getElementById('ocr-ktp-input');
                 var ocrStatus = document.getElementById('ocr-status');
+                var ocrTokenInput = document.getElementById('ocr-ktp-token');
+
+                function syncOcrUploadState() {
+                    var targetId = document.getElementById('ocr-ktp-target')?.value;
+                    if (!targetId) return;
+
+                    var targetInput = document.getElementById('persyaratan-' + targetId);
+                    if (!targetInput) return;
+
+                    if (targetInput.dataset.ocrInitiallyRequired === undefined) {
+                        targetInput.dataset.ocrInitiallyRequired = targetInput.required ? 'true' : 'false';
+                    }
+
+                    var hasOcrFile = Boolean(ocrTokenInput?.value);
+                    targetInput.required = hasOcrFile
+                        ? false
+                        : targetInput.dataset.ocrInitiallyRequired === 'true';
+
+                    var preview = document.getElementById('thumb-' + targetId);
+                    if (!preview) return;
+
+                    if (hasOcrFile) {
+                        preview.style.display = 'block';
+                        preview.textContent = '✓ Foto KTP dari OCR siap disimpan otomatis saat pengajuan dikirim.';
+                        preview.dataset.ocrReserved = 'true';
+                    } else if (preview.dataset.ocrReserved === 'true' && !targetInput.files.length) {
+                        preview.style.display = 'none';
+                        preview.textContent = '';
+                        delete preview.dataset.ocrReserved;
+                    }
+                }
 
                 if (ocrInput) {
                     ocrInput.addEventListener('change', function () {
@@ -654,9 +683,9 @@
                         var formData = new FormData();
                         formData.append('foto_ktp', file);
                         formData.append('_token', document.querySelector('input[name="_token"]').value);
-                        var ocrTokenInput = document.getElementById('ocr-ktp-token');
                         ocrTokenInput.value = '';
                         ocrTokenInput.dispatchEvent(new Event('input', { bubbles: true }));
+                        syncOcrUploadState();
 
                         fetch('{{ route("kelurahan.ocr-ktp") }}', {
                             method: 'POST',
@@ -689,6 +718,7 @@
                                 if (json.ocr_file_token) {
                                     ocrTokenInput.value = json.ocr_file_token;
                                     ocrTokenInput.dispatchEvent(new Event('input', { bubbles: true }));
+                                    syncOcrUploadState();
                                 }
 
                                 function fillIfValue(selector, value) {
@@ -743,7 +773,7 @@
                                 } else {
                                     ocrStatus.style.color = 'var(--status-success-text)';
                                     ocrStatus.textContent =
-                                        'OCR berhasil. Tetap cek ulang data sebelum submit.';
+                                        'OCR berhasil. Foto KTP akan tersimpan otomatis pada dokumen KTP; tetap cek ulang data sebelum submit.';
                                 }
 
                                 if (validation.nik_needs_review) {
@@ -760,6 +790,8 @@
                             });
                     });
                 }
+
+                syncOcrUploadState();
 
             });
         </script>

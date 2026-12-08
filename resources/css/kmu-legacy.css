@@ -1890,7 +1890,6 @@ textarea {
 }
 
 .ocr-box {
-  background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%) !important;
   border: 1px solid #c7d2fe !important;
   border-radius: 14px !important;
   padding: 16px !important;

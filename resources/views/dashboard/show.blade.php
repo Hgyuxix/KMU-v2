@@ -17,7 +17,6 @@
         </a>
         <div class="kmu-navlinks">
                 @include('partials.user-chip')
-            <a href="{{ route('layanan.index') }}">Beranda</a>
             <a class="active" href="{{ route('dashboard') }}">Dashboard Kecamatan</a>
             <form method="POST" action="{{ route('logout') }}" style="display:inline">
                 @csrf
@@ -89,7 +88,9 @@
                         @php
                             $ext = strtolower(pathinfo($doc->file_original_name, PATHINFO_EXTENSION));
                             $isPdf = $ext === 'pdf';
-                            $fileUrl = route('dokumen.file', $doc->uuid);
+                            $fileUrl = $canViewDocumentFiles
+                                ? route('dokumen.file', $doc->uuid)
+                                : '';
                             $currentStageReview = $doc->documentReviews
                                 ->firstWhere('stage', $permohonan->current_stage);
                             $fileAvailable = $documentFilesAvailable[$doc->id] ?? false;
@@ -117,8 +118,13 @@
                             @else
                                 <span class="status-badge" style="background:#f1f5f9;color:#64748b">Status review tidak dikenal</span>
                             @endif
-                            @if(!$fileAvailable)
-                                <span style="color:#b91c1c" title="File lampiran tidak tersedia di server">Lampiran tidak tersedia</span>
+                            @if($fileAvailable)
+                                <span style="color:#047857">Lampiran tersedia</span>
+                            @else
+                                <span style="color:#b91c1c" title="File lampiran tidak tersedia di server">
+                                    Lampiran tidak tersedia
+                                    <span class="sr-only">File dokumen tidak ditemukan pada penyimpanan server.</span>
+                                </span>
                             @endif
                         </button>
                     @empty
@@ -134,7 +140,9 @@
                         $firstDoc = $permohonan->dokumenPersyaratans->first();
                         $firstExt = strtolower(pathinfo($firstDoc->file_original_name, PATHINFO_EXTENSION));
                         $firstIsPdf = $firstExt === 'pdf';
-                        $firstUrl = route('dokumen.file', $firstDoc->uuid);
+                        $firstUrl = $canViewDocumentFiles
+                            ? route('dokumen.file', $firstDoc->uuid)
+                            : '';
                         $firstFileAvailable = $documentFilesAvailable[$firstDoc->id] ?? false;
                     @endphp
 
@@ -152,8 +160,8 @@
 
                     <div id="file-unavailable" class="viewer-empty" style="{{ $firstFileAvailable ? 'display:none;' : '' }}">
                         <div class="viewer-empty-icon">⚠️</div>
-                        <strong>Lampiran tidak tersedia</strong>
-                        <p style="margin:6px 0 0">File dokumen tidak ditemukan pada penyimpanan server.</p>
+                        <strong>Akses dokumen dibatasi</strong>
+                        <p style="margin:6px 0 0">Akun Kecamatan hanya dapat memantau metadata dan status berkas.</p>
                     </div>
 
                     <!-- Floating Translucent Toolbar -->

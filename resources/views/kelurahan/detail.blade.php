@@ -140,6 +140,23 @@
                 <form method="POST" action="{{ route('workflow.finalize', $permohonan) }}" style="margin-top:12px">
                     @csrf
                     @method('PATCH')
+                    @if(in_array((int) $permohonan->layanan_id, [1, 4, 5, 6, 7, 11], true))
+                        <div class="form-group" style="margin-bottom:12px">
+                            <label for="tanggal-registrasi-{{ $permohonan->id }}">
+                                Tanggal Registrasi Buku Kelurahan <span>*</span>
+                            </label>
+                            <input
+                                id="tanggal-registrasi-{{ $permohonan->id }}"
+                                type="date"
+                                name="tanggal_registrasi"
+                                value="{{ old('tanggal_registrasi', now()->toDateString()) }}"
+                                required
+                            >
+                            @error('tanggal_registrasi')
+                                <div class="revision-note">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    @endif
                     <button class="btn-emerald" type="submit">Tandai Selesai →</button>
                 </form>
             @endif

@@ -2681,6 +2681,12 @@ html {
 .workflow-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .workflow-filter label { color: var(--text-secondary); font-size: 12px; font-weight: 650; }
 .workflow-filter select { min-height: 40px; min-width: 190px; }
+.workflow-search { display: grid; grid-template-columns: 18px minmax(220px, 1fr); column-gap: 8px; align-items: center; width: min(100%, 440px); padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-icon); background: var(--bg-surface); }
+.workflow-search > span { grid-row: 1; color: var(--text-muted); font-size: 20px; line-height: 1; }
+.workflow-search input { grid-column: 2; grid-row: 1; width: 100%; min-height: 26px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; }
+.workflow-search input::placeholder { color: var(--text-muted); opacity: 1; }
+.workflow-search:focus-within { border-color: var(--border-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--border-accent) 22%, transparent); }
+.workflow-search small { grid-column: 1 / -1; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
 .workflow-page .status-tracker-compact { margin-top: 10px; }
 
 .signature-page .status-tracker { margin: 20px 0; }
@@ -2712,6 +2718,7 @@ html {
     .signature-page .section-box { padding: 18px; }
     .workflow-filter { align-items: stretch; }
     .workflow-filter select,
+    .workflow-search,
     .workflow-filter .kmu-theme-btn-outline { width: 100%; }
     .signature-page .grid-2 { gap: 12px; }
     .account-management-page .dashboard-head .primary-btn { width: 100%; }
@@ -2798,24 +2805,25 @@ input:disabled, select:disabled, textarea:disabled { background: var(--bg-surfac
     position: relative;
     display: flex;
     align-items: center;
-    min-height: 340px;
+    aspect-ratio: 21 / 8;
+    min-height: 280px;
     overflow: hidden;
     border-bottom: 1px solid var(--border-subtle);
-    background-image: url('../recources UI upgrade/diponegoro-hero-light.svg'), var(--hero-gradient);
+    background-image: url('/public/assets/diponegoro-hero-light.svg'), var(--hero-gradient);
     background-position: right bottom, center;
     background-repeat: no-repeat, no-repeat;
     background-size: auto 100%, cover;
 }
 
 [data-theme="dark"] .hero--landing {
-    background-image: url('../recources UI upgrade/diponegoro-hero-dark.svg'), var(--hero-gradient);
+    background-image: url('/public/assets/diponegoro-hero-dark.svg'), var(--hero-gradient);
 }
 
 .hero-content--landing {
-    width: min(1280px, calc(100% - 48px));
-    max-width: 1280px;
-    margin-inline: auto;
-    padding: 56px clamp(24px, 6vw, 88px);
+    width: min(620px, calc(100% - 48px));
+    max-width: 620px;
+    margin-inline: 0;
+    padding: 56px clamp(24px, 6vw, 88px) 56px clamp(24px, 6vw, 88px);
     text-align: left;
 }
 
@@ -3060,4 +3068,63 @@ input:disabled, select:disabled, textarea:disabled { background: var(--bg-surfac
     .status-tracker-list { display: flex; min-width: max-content; }
     .status-tracker-item { flex-direction: column; min-width: 160px; padding-bottom: 0; }
     .status-tracker-item:not(:last-child)::after { top: 11px; right: -10px; bottom: auto; left: 35px; width: auto; height: 2px; }
+}
+
+/* ===== Bridge token: form pengajuan (menimpa warna legacy ber-!important) ===== */
+body .steps {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-subtle) !important;
+}
+body .step {
+    background: transparent !important;
+    color: var(--text-secondary) !important;
+    border-color: var(--border-subtle) !important;
+}
+body .step.active {
+    background: var(--status-info-bg) !important;
+    color: var(--status-info-text) !important;
+}
+
+body .ocr-box {
+    background: var(--bg-surface-subtle) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text-secondary) !important;
+}
+body .ocr-box label,
+body .ocr-box strong { color: var(--text-primary) !important; }
+body .ocr-box p { color: var(--text-secondary) !important; }
+
+body .dropzone-card {
+    background: var(--bg-surface-subtle) !important;
+    border-color: var(--border-strong) !important;
+}
+body .dropzone-icon {
+    background: var(--status-info-bg) !important;
+    color: var(--status-info-text) !important;
+}
+
+body input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]),
+body select,
+body textarea {
+    background: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-strong) !important;
+}
+input::placeholder,
+textarea::placeholder { color: var(--text-muted) !important; }
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea { color-scheme: dark; }
+input::file-selector-button {
+    background: var(--btn-secondary-bg);
+    color: var(--btn-secondary-text);
+    border: 0;
+    border-radius: 8px;
+    padding: .4rem .8rem;
+    margin-right: .75rem;
+}
+
+body .primary-btn {
+    background: var(--btn-primary-bg) !important;
+    color: var(--btn-primary-text) !important;
 }

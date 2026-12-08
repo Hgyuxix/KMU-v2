@@ -28,15 +28,36 @@
     <section class="section-box">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
             <div>
-                <h2>{{ request('filter') === 'handled' ? 'Permohonan yang sudah saya tangani' : 'Menunggu tindakan Anda' }}</h2>
+                <h2>
+                    @if($filter === 'handled')
+                        Permohonan yang sudah saya tangani
+                    @elseif($filter === 'all')
+                        Semua permohonan yang dapat Anda lihat
+                    @else
+                        Menunggu tindakan Anda
+                    @endif
+                </h2>
                 <p class="muted">Lacak setiap tahap proses permohonan.</p>
             </div>
             <form class="workflow-filter" method="GET" action="{{ route('workflow.index') }}">
                 <label for="workflow-filter">Tampilkan</label>
                 <select id="workflow-filter" name="filter">
-                    <option value="pending" @selected(request('filter') !== 'handled')>Menunggu tindakan</option>
-                    <option value="handled" @selected(request('filter') === 'handled')>Sudah saya tangani</option>
+                    <option value="pending" @selected($filter === 'pending')>Menunggu tindakan</option>
+                    <option value="handled" @selected($filter === 'handled')>Sudah saya tangani</option>
+                    <option value="all" @selected($filter === 'all')>Semua</option>
                 </select>
+                <div class="workflow-search">
+                    <label class="sr-only" for="workflow-search">Cari pengajuan</label>
+                    <span aria-hidden="true">⌕</span>
+                    <input
+                        id="workflow-search"
+                        type="search"
+                        name="search"
+                        value="{{ $search }}"
+                        placeholder="Cari nomor pengajuan, nama pemohon, atau jenis layanan..."
+                    >
+                    <small>Contoh: 0052, Muhammad Abduroh, atau Surat Keterangan Tidak Mampu</small>
+                </div>
                 <button class="kmu-theme-btn-outline" type="submit">Terapkan</button>
             </form>
         </div>
@@ -62,7 +83,17 @@
                         <td><a class="kmu-theme-btn-outline" href="{{ route('workflow.show', $permohonan) }}">Tinjau →</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="6">{{ request('filter') === 'handled' ? 'Anda belum menangani permohonan.' : 'Tidak ada permohonan yang menunggu di tahap Anda.' }}</td></tr>
+                    <tr><td colspan="6">
+                        @if($search !== '')
+                            Tidak ada permohonan yang cocok dengan pencarian Anda.
+                        @elseif($filter === 'handled')
+                            Anda belum menangani permohonan.
+                        @elseif($filter === 'all')
+                            Belum ada permohonan yang dapat Anda lihat.
+                        @else
+                            Tidak ada permohonan yang menunggu di tahap Anda.
+                        @endif
+                    </td></tr>
                 @endforelse
                 </tbody>
             </table>

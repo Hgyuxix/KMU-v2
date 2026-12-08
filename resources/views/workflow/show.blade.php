@@ -256,9 +256,52 @@
             appearance: none;
         }
 
+        /* Theme bridge: this page reuses the kmu-theme choice made in the
+           queue page; it intentionally does not render its own toggle. */
+        .workflow-detail-page { background:var(--bg-canvas); color:var(--text-primary); }
+        .workflow-kicker { color:var(--status-info-text); }
+        .workflow-title { color:var(--text-primary); }
+        .workflow-subtitle { color:var(--text-secondary); }
+        .workflow-stage { border-color:var(--border-subtle); background:var(--bg-surface); color:var(--text-secondary); }
+        .workflow-viewer { border-color:var(--border-strong); background:var(--bg-surface-elevated); box-shadow:var(--shadow-card); }
+        .workflow-viewer-head { color:var(--text-primary); background:var(--bg-surface-elevated); border-bottom:1px solid var(--border-subtle); }
+        .workflow-doc-label { color:var(--text-muted); }
+        .workflow-doc-title { color:var(--text-primary); }
+        .workflow-doc-file { color:var(--text-muted); }
+        .workflow-counter { border-color:var(--border-strong); background:var(--bg-surface-subtle); color:var(--text-secondary); }
+        .workflow-canvas { background:var(--bg-surface-subtle); }
+        .workflow-pdf-wrap { background:var(--bg-surface); }
+        .workflow-empty-doc { color:var(--text-secondary); }
+        .workflow-toolbar { background:var(--bg-surface-elevated); border-top-color:var(--border-subtle); }
+        .workflow-tool { border-color:var(--border-strong); background:var(--bg-surface-subtle); color:var(--text-primary); }
+        .workflow-tool:hover { background:var(--bg-surface); }
+        .workflow-tool-sep { background:var(--border-strong); }
+        .workflow-card { border-color:var(--border-subtle); background:var(--bg-surface); box-shadow:var(--shadow-card); }
+        .workflow-card-head, .workflow-data-section { border-color:var(--border-subtle); }
+        .workflow-card-kicker { color:var(--status-info-text); }
+        .workflow-card-title, .workflow-doc-name, .workflow-meta-value, .workflow-data-group-title { color:var(--text-primary); }
+        .workflow-doc-item { border-color:var(--border-subtle); background:var(--bg-surface); color:var(--text-secondary); }
+        .workflow-doc-item:hover, .workflow-doc-item.active { background:var(--bg-surface-subtle); }
+        .workflow-doc-item.active { box-shadow:inset 4px 0 0 var(--border-accent); }
+        .workflow-doc-num, .workflow-doc-file, .workflow-meta-label, .workflow-data-table th { color:var(--text-muted); }
+        .workflow-status.ok { border-color:var(--status-success-border); background:var(--status-success-bg); color:var(--status-success-text); }
+        .workflow-status.bad { border-color:var(--status-danger-border); background:var(--status-danger-bg); color:var(--status-danger-text); }
+        .workflow-status.pending { border-color:var(--status-neutral-border); background:var(--status-neutral-bg); color:var(--status-neutral-text); }
+        .workflow-data-section-title, .workflow-data-note, .workflow-revision-title { color:var(--text-secondary); }
+        .workflow-data-value { color:var(--text-secondary); }
+        .workflow-data-table th, .workflow-data-table td { border-color:var(--border-subtle); }
+        .workflow-actions p { color:var(--text-secondary); }
+        .workflow-alert.success { border-color:var(--status-success-border); background:var(--status-success-bg); color:var(--status-success-text); }
+        .workflow-alert.error { border-color:var(--status-danger-border); background:var(--status-danger-bg); color:var(--status-danger-text); }
+        .modal-card { border-color:var(--border-subtle); background:var(--bg-surface); box-shadow:var(--shadow-soft); }
+        .modal-header, .modal-footer { border-color:var(--border-subtle); background:var(--bg-surface-subtle); }
+        .modal-header h3 { color:var(--text-primary); }
+        .modal-close-btn { color:var(--text-muted); }
+        .modal-close-btn:hover { color:var(--text-primary); }
+
     </style>
 </head>
-<body style="background:#f3f7fa;">
+<body class="workflow-detail-page">
 <div class="workflow-page">
     <a class="back" href="{{ route('workflow.index') }}" style="display:inline-flex;align-items:center;gap:6px;margin-bottom:14px;color:#0d5ea6;text-decoration:none;font-size:12px;font-weight:750;">← Kembali ke antrian</a>
 
